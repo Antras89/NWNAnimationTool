@@ -30,11 +30,11 @@ var _moving_key := false
 var _move_time := 0.0
 
 signal time_changed(t: float)
-## Shift+click-dragging an EXISTING keyframe dot rigidly slides it and every
+## Alt+Shift+click-dragging an EXISTING keyframe dot rigidly slides it and every
 ## keyframe to its right by the same amount -- e.g. to squeeze out an
 ## unwanted opening key pose by dragging the second keyframe back toward 0.
-## Emitted only while Shift is held and the click/drag started on a real
-## keyframe; a Shift-click on empty track does nothing (no signal at all).
+## Emitted only while Alt+Shift is held and the click/drag started on a real
+## keyframe; an Alt+Shift-click on empty track does nothing (no signal at all).
 signal shift_drag_started(anchor_time: float)
 signal shift_drag_moved(anchor_time: float, delta_time: float)
 signal shift_drag_ended()
@@ -47,6 +47,7 @@ var _dragging: bool = false
 var _shift_dragging: bool = false
 var _shift_anchor_time: float = 0.0
 var _shift_drag_start_x: float = 0.0
+var _shift_seconds_per_pixel: float = 0.0
 
 const MARGIN := 14.0
 const SNAP_PIXELS := 10.0
@@ -100,6 +101,7 @@ func _gui_input(event: InputEvent) -> void:
 					_shift_dragging = true
 					_shift_anchor_time = hit
 					_shift_drag_start_x = event.position.x
+					_shift_seconds_per_pixel = length / maxf(size.x - MARGIN * 2.0, 1.0)
 					shift_drag_started.emit(_shift_anchor_time)
 					accept_event()
 				# Shift-click on empty track: intentionally does nothing,
@@ -129,7 +131,7 @@ func _gui_input(event: InputEvent) -> void:
 		if _shift_dragging:
 			var w: float = size.x - MARGIN * 2.0
 			if w > 0.0:
-				var delta_time: float = (event.position.x - _shift_drag_start_x) / w * length
+				var delta_time: float = (event.position.x - _shift_drag_start_x) * _shift_seconds_per_pixel
 				shift_drag_moved.emit(_shift_anchor_time, delta_time)
 			accept_event()
 		elif _dragging:
