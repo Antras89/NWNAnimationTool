@@ -1060,32 +1060,20 @@ func _on_mirror_selected_requested() -> void:
 		_on_mirror_entire_pose_requested()
 		return
 	var current := MdlExporter.capture_pose($Rig)
-	var mirrored := PoseMirror.mirror_pose(current,_rest_transforms,rig_controller,$Rig)
-	var updates := {}
-	var attachments: Array[String] = []
+	var mirrored := PoseMirror.mirror_pose(current,_rest_transforms,rig_controller,$Rig,side_panel.has_dual_wield_weapons())
+	var targets: Array[String] = []
 	for id in rig_controller.selected_components:
 		for name in rig_controller.get_component_chain(id):
-			if name in PoseMirror.ATTACHMENT_NODES:
-				if name not in attachments: attachments.append(name)
-				continue
-			var target := PoseMirror._source_name(name,current)
-			if mirrored.has(target): updates[target] = mirrored[target]
-	var combined := current.duplicate()
-	combined.merge(updates,true)
-	var root_node: Node3D = rig_controller.find_node("rootdummy")
-	var root_frame := PoseMirror._snapshot_global(root_node,current,$Rig)
-	var reflection := root_frame.basis*PoseMirror.REFLECT_X*root_frame.basis.inverse()
-	for name in attachments:
-		var node: Node3D = rig_controller.find_node(name)
-		var old := PoseMirror._snapshot_global(node,current,$Rig)
-		var desired := Transform3D(reflection*old.basis*PoseMirror.REFLECT_X,root_frame.origin+reflection*(old.origin-root_frame.origin))
-		var parent_after := PoseMirror._snapshot_global(node.get_parent(),combined,$Rig)
-		updates[name] = parent_after.affine_inverse()*desired
+			var target: String = name if name in PoseMirror.ATTACHMENT_NODES else PoseMirror._source_name(name,current)
+			if target not in targets: targets.append(target)
+	var updates := PoseMirror.selected_updates(current,mirrored,targets,rig_controller,$Rig)
 	if updates.is_empty(): return
 	_push_undo_snapshot()
 	_playing = false
 	side_panel.set_playing(false)
 	if qol != null: qol.release_constraints()
+	for name in updates:
+		_zero_basis_overrides.erase(rig_controller.find_node(name))
 	_apply_transforms(updates)
 	side_panel.set_status("Mirrored selected parts. Set to save this key; Ctrl+Z to undo.")
 

@@ -92,6 +92,30 @@ static func _source_name(target: String, pose: Dictionary) -> String:
 		return left if pose.has(left) else ""
 	return target
 
+## Rebase selected mirrored rotations onto the parents that actually remain
+## in the scene. Full-pose local rotations assume mirrored ancestors, which
+## is wrong when, for example, the pelvis is not selected with the legs.
+static func selected_updates(pose: Dictionary, mirrored: Dictionary, targets: Array[String], controller: Node3D, rig: Node3D) -> Dictionary:
+	var nodes: Array[Node3D] = []
+	for name in targets:
+		var node: Node3D = controller.find_node(name)
+		if node != null and mirrored.has(name) and node not in nodes: nodes.append(node)
+	nodes.sort_custom(func(a: Node3D, b: Node3D): return a.get_path().get_name_count() < b.get_path().get_name_count())
+	var combined := pose.duplicate()
+	var updates := {}
+	for node in nodes:
+		var name := String(node.name)
+		var desired := _snapshot_global(node, mirrored, rig)
+		var parent_after := _snapshot_global(node.get_parent() as Node3D, combined, rig)
+		# Keep native joint offsets, so an unmirrored parent cannot detach a limb.
+		var local: Transform3D = mirrored[name]
+		local.basis = parent_after.basis.inverse() * desired.basis
+		if name in ATTACHMENT_NODES:
+			local.origin = parent_after.affine_inverse() * desired.origin
+		updates[name] = local
+		combined[name] = local
+	return updates
+
 static func _snapshot_global(node: Node3D, pose: Dictionary, rig: Node3D) -> Transform3D:
 	if node == null or node == rig:
 		return Transform3D.IDENTITY
