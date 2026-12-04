@@ -5,13 +5,15 @@ exporting the pose — as a single static pose or a full multi-keyframe
 animation — to an MDL ASCII animation block (`newanim ... doneanim`), ready
 to paste into an NWN `.mdl` file.
 
-## Getting started
+## Install on Windows
 
-1. Download [Godot 4.7](https://godotengine.org/download) (the standard build, no .NET needed).
-2. Open Godot, choose "Import" and select this repository's `project.godot` file.
-3. Press **Play** (top right, or F5).
+Download the Windows Setup EXE from the [preview releases](https://github.com/Antras89/NWNAnimationTool/releases).
+The installer includes the editor runtime, Python pose tools, 1,154 library
+animations and selected weapon/Soldier preview data. No separate Godot install is
+needed. See [installer contents and requirements](docs/windows-installer.md).
 
-No build step is needed: GDScript is interpreted directly by the engine.
+For source builds, open `project.godot` in Godot 4.7.2 or run
+`installer/Build-Installer.ps1`. The PR includes a manual Windows installer workflow.
 
 ### Animation Workshop and complete MDL banks
 
@@ -22,8 +24,7 @@ name saved in each slot. **File → Open MDL bank** opens a full NWN1 model for
 per-animation editing and validated binary export using an optional local compiler.
 
 See [Workshop setup and usage](docs/workshop.md) for local paths, reference import,
-compiler requirements, export behavior and tests. Game animation files and compiler
-binaries are not bundled.
+compiler requirements, export behavior and tests. The library snapshot is included; the external MDL compiler and NWN installation are not bundled.
 
 ## Quick usage guide
 

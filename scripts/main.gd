@@ -64,6 +64,8 @@ var mdl_bank: Node = null
 # Clipboard for "Copy key" / "Paste key": lets you grab the pose at one point
 # on the timeline and stamp it onto another keyframe, overwriting it.
 var _copied_pose: Dictionary = {}
+var _copied_preview_flips: Dictionary = {}
+var _copied_foot_pins: Dictionary = {}
 
 # Clipboard for "Copy sel." / "Paste sel.": the single currently-selected
 # component's pose, independent of the timeline.
@@ -73,6 +75,7 @@ var _nwn_skeleton := MeshInstance3D.new()
 var _nwn_skeleton_mesh := ImmediateMesh.new()
 
 func _ready() -> void:
+	add_child(preload("res://scripts/viewport_grid.gd").new())
 	_nwn_skeleton.mesh = _nwn_skeleton_mesh
 	var skeleton_material := StandardMaterial3D.new()
 	skeleton_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -81,7 +84,8 @@ func _ready() -> void:
 	_nwn_skeleton.material_override = skeleton_material
 	_nwn_skeleton.visible = false
 	add_child(_nwn_skeleton)
-	get_window().title = "NWNAnimationTool"
+	get_window().title = "NWNAnimationTool - Animation Workshop"
+	print("NWNAnimationTool repair build: F2/F3 + DoubleStaff")
 	rig_controller.camera = $Camera3D
 	rig_controller.rig_root = $Rig
 	preload("res://scripts/game_staff_preview.gd").apply_hands($Rig,_current_model_path.ends_with("a_fa.glb"))
@@ -93,6 +97,11 @@ func _ready() -> void:
 	side_panel.rig_root = $Rig
 	side_panel.rig_controller = rig_controller
 	side_panel.reset_pressed.connect(_on_reset_pressed)
+	side_panel.mirror_entire_pose_requested.connect(_on_mirror_entire_pose_requested)
+	var parts_exporter := preload("res://scripts/animation_parts.gd").new()
+	add_child(parts_exporter)
+	side_panel.save_animation_parts_requested.connect(parts_exporter.open)
+	add_child(preload("res://scripts/soldier_preview.gd").new())
 	side_panel.pole_vectors_toggled.connect(_on_pole_vectors_toggled)
 	side_panel.save_file_requested.connect(_on_save_file_requested)
 	side_panel.save_pose_requested.connect(func(path, name): _on_save_file_requested(path, name, true))
@@ -115,6 +124,7 @@ func _ready() -> void:
 	gizmo.rotation_requested.connect(_rotate_selection)
 	side_panel.transform_panel.copy_selection_requested.connect(_on_copy_selection_requested)
 	side_panel.transform_panel.paste_selection_requested.connect(_on_paste_selection_requested)
+	side_panel.transform_panel.mirror_selection_requested.connect(_on_mirror_selection_requested)
 	side_panel.undo_requested.connect(_undo)
 	side_panel.focus_requested.connect(_on_focus_pressed)
 	side_panel.view_mode_requested.connect(func(mode: String): $Camera3D.set_view_mode(mode))
@@ -170,11 +180,25 @@ func _ready() -> void:
 	qol = preload("res://scripts/workshop.gd").new()
 	qol.name = "Workshop"
 	add_child(qol)
+	add_child(preload("res://scripts/isolated_selection.gd").new())
+	add_child(preload("res://scripts/two_hand_and_mirror.gd").new())
+	add_child(preload("res://scripts/pose_comparison_timing.gd").new())
+	var lower_robe := preload("res://scripts/lower_robe.gd").new()
+	lower_robe.name = "LowerRobe"
+	add_child(lower_robe)
 	mdl_bank = preload("res://scripts/mdl_bank.gd").new()
 	mdl_bank.name = "MdlBank"
 	add_child(mdl_bank)
 	mdl_bank.dialog.canceled.connect(func(): _pose_memory_pending_slot = -1)
 	mdl_bank.dialog.confirmed.connect(func(): _pose_memory_pending_slot = -1)
+	var mirror_selected := Button.new()
+	mirror_selected.name = "MirrorSelectedButton"
+	mirror_selected.text = "Mirror Selected"
+	mirror_selected.tooltip_text = "Mirror selected parts to the opposite side. Select both sides to swap them. Set saves the key; Ctrl+Z undoes."
+	var keyframe_section: Node = side_panel._sidebar.get_node("Keyframe")
+	keyframe_section.add_child(mirror_selected)
+	keyframe_section.move_child(mirror_selected,keyframe_section.get_node("MirrorEntirePoseButton").get_index()+1)
+	mirror_selected.pressed.connect(_on_mirror_selected_requested)
 	var all_button := Button.new()
 	all_button.text = "All"
 	all_button.focus_mode = Control.FOCUS_NONE
@@ -232,7 +256,9 @@ func _document_state() -> Dictionary:
 		"length": _anim_length, "time": side_panel.timeline.current_time,
 		"name": side_panel.get_anim_name(), "model": _current_model_path,
 		"bank_clip": mdl_bank.active_clip if mdl_bank != null else "",
-		"bank_session": mdl_bank.session if mdl_bank != null else ""}
+		"bank_session": mdl_bank.session if mdl_bank != null else "",
+		"preview_flips": side_panel._weapon_preview_flip.duplicate(),
+		"foot_pins": qol.capture_foot_pins() if qol != null else {}}
 
 func _restore_document(state: Dictionary) -> void:
 	if mdl_bank != null and (state.get("bank_clip", "") != mdl_bank.active_clip or state.get("bank_session", "") != mdl_bank.session):
@@ -247,7 +273,10 @@ func _restore_document(state: Dictionary) -> void:
 	_refresh_timeline_markers()
 	side_panel.timeline.set_current_time(state.time)
 	_apply_transforms(state.pose)
-	if qol != null: qol.release_constraints()
+	side_panel.set_all_weapon_preview_flips(state.get("preview_flips", {}))
+	if qol != null:
+		qol.release_constraints()
+		qol.restore_foot_pins(state.get("foot_pins",{}))
 
 func _push_undo_snapshot() -> void:
 	_undo_stack.append(_document_state())
@@ -272,11 +301,13 @@ func _redo() -> void:
 func _capture_rest_transforms(node: Node) -> void:
 	if node is Node3D:
 		_rest_transforms[node] = node.transform
+		node.set_meta("animation_rest", node.transform)
 	for child in node.get_children():
 		_capture_rest_transforms(child)
 
 func _set_t_pose() -> void:
 	_push_undo_snapshot()
+	side_panel.set_all_weapon_preview_flips({})
 	_playing = false
 	side_panel.set_playing(false)
 	if qol != null: qol.release_constraints()
@@ -297,6 +328,7 @@ func _set_t_pose() -> void:
 
 func _on_reset_pressed() -> void:
 	_push_undo_snapshot()
+	side_panel.set_all_weapon_preview_flips({})
 	for node in _rest_transforms.keys():
 		if is_instance_valid(node):
 			node.transform = _rest_transforms[node]
@@ -366,6 +398,7 @@ func _on_gender_selected(model_path: String) -> void:
 ## New resets the document and preview tools. The animation is recoverable with Undo.
 func _on_new_requested() -> void:
 	_push_undo_snapshot()
+	side_panel.set_all_weapon_preview_flips({})
 	if mdl_bank != null: mdl_bank.active_clip = ""
 	if qol != null: qol.release_constraints()
 	for node in _rest_transforms.keys():
@@ -388,6 +421,7 @@ func _on_new_requested() -> void:
 	side_panel.timeline.set_current_time(0.0)
 
 	_copied_pose = {}
+	_copied_preview_flips = {}
 	_copied_component_pose = {}
 
 	_retarget_model_path = ""
@@ -412,9 +446,7 @@ func _on_new_requested() -> void:
 	side_panel.set_status("New project started.")
 
 func _apply_nwn_idle() -> void:
-	var path: String = WorkshopSettings.path_value("idle")
-	if path.is_empty() or not FileAccess.file_exists(path): return
-	var source := FileAccess.get_file_as_string(path)
+	var source := FileAccess.get_file_as_string("res://references/a_ba__pause1.txt")
 	var idle: Variant = MdlImporter.parse(source, $Rig)
 	if idle != null:
 		_apply_transforms(idle.keyframes[0].transforms)
@@ -558,6 +590,10 @@ func _process(delta: float) -> void:
 		if chain.size() != 3:
 			continue
 		var t: Dictionary = _limb_targets[component_id]
+		# Imported/copied transforms are authoritative until an IK handle moves.
+		if _playing: continue
+		if chain[2].global_position.is_equal_approx(t["target"]) and chain[1].global_position.is_equal_approx(t["pole"]) and chain[2].global_basis.is_equal_approx(t["end_basis"]):
+			continue
 		if component_id == _active_ik_component:
 			# Being edited right now: capture whatever the rotation gizmo just
 			# set, so it becomes the new pinned orientation once deselected.
@@ -573,7 +609,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(node):
 			node.basis = Basis.IDENTITY
 	if _attachment_translate_handle != null and gizmo.target != null:
-		_attachment_translate_handle.global_position = gizmo.target.global_position
+		_attachment_translate_handle.global_position = gizmo.pivot_world_position()
 	_refresh_transform_panel()
 	if _nwn_skeleton.visible: _update_nwn_skeleton()
 
@@ -617,7 +653,11 @@ func _on_component_selected(component_id: String) -> void:
 		if comp.id == component_id:
 			is_ik = comp.is_ik
 			break
-	if rig_controller.selected_components.size() > 1:
+	if only_selected:
+		is_ik = false
+		gizmo.attach_to(rig_controller.selection_roots()[0])
+		_setup_attachment_translate_handle(component_id)
+	elif rig_controller.selected_components.size() > 1:
 		gizmo.attach_to(rig_controller.selection_roots()[0])
 		_setup_attachment_translate_handle(component_id)
 	elif is_ik:
@@ -629,6 +669,7 @@ func _on_component_selected(component_id: String) -> void:
 			gizmo.detach()
 	else:
 		gizmo.attach_to(rig_controller.get_component_root_node(component_id))
+		_center_staff_pivot(component_id)
 		if component_id == "pelvis":
 			_setup_root_height_handle()
 		else:
@@ -638,6 +679,19 @@ func _on_component_selected(component_id: String) -> void:
 	side_panel.transform_panel.visible = true
 	side_panel.transform_panel.set_label("All — whole character" if rig_controller.all_body_selected() else ", ".join(rig_controller.selected_components))
 	side_panel.transform_panel.set_position_enabled(is_ik or _can_translate_selection())
+
+func _center_staff_pivot(component_id: String) -> void:
+	if component_id not in ["right_weapon", "left_weapon"]: return
+	var attachment := "rhand" if component_id == "right_weapon" else "lhand"
+	var candidate: Variant = side_panel._weapon_meshes.get(attachment)
+	if not is_instance_valid(candidate): return
+	var model := candidate as MeshInstance3D
+	if model == null or model.mesh == null: return
+	var resource: String = str(model.get_meta("game_resource", "")).to_lower()
+	var selected: String = side_panel._firearm if component_id == "right_weapon" else side_panel._left_weapon_model
+	if not (resource.begins_with("wdblsbr") or resource.begins_with("wdbqs") or selected in ["staff", "doublestaff"]): return
+	gizmo.pivot_offset = gizmo.target.to_local(model.to_global(model.mesh.get_aabb().get_center()))
+	gizmo.global_position = gizmo.pivot_world_position()
 
 func _on_component_deselected() -> void:
 	_resync_limb_targets_from_current_pose()
@@ -726,13 +780,15 @@ func _joint_tip(node: Node3D) -> Node3D:
 	return rig_controller.find_node("rootdummy") if node.name == "pelvis_g" else node
 
 func _translation_anchor() -> Vector3:
-	return gizmo.target.global_position
+	return gizmo.pivot_world_position()
 
 func _can_translate_selection() -> bool:
+	if only_selected: return not rig_controller.selected_components.is_empty()
 	for node in rig_controller.selection_roots():
 		if node.name in ["head_g", "torso_g"]: return false
 	return not rig_controller.selected_components.is_empty()
 
+var only_selected := false
 var _selection_translation_pose: Dictionary = {}
 var _selection_translation_poles: Dictionary = {}
 var _selection_translation_origin := Vector3.ZERO
@@ -748,6 +804,9 @@ func _translate_selection(pos: Vector3) -> void:
 	# Every drag event starts from the same pose; do not accumulate cursor deltas.
 	for name in _selection_translation_pose:
 		rig_controller.find_node(name).transform = _selection_translation_pose[name]
+	if only_selected:
+		get_node("IsolatedSelection").translate(pos - _selection_translation_origin)
+		return
 	var offset := pos - _selection_translation_origin
 	var nodes: Array[Node3D] = rig_controller.selection_roots()
 	var targets: Array[Vector3] = []
@@ -812,19 +871,25 @@ func _on_duration_changed(value: float) -> void:
 	side_panel.set_duration(value)
 
 func _on_save_to_timeline_requested() -> void:
+	get_node("TwoHandAndMirror").apply_grip()
+	if qol != null: qol.apply_constraints()
 	_push_undo_snapshot()
 	var transforms: Dictionary = MdlExporter.capture_pose($Rig)
 	var t: float = side_panel.timeline.current_time
 	_upsert_keyframe(t, transforms)
 	side_panel.set_status("Keyframe saved at %.2fs" % t)
 
-func _upsert_keyframe(t: float, transforms: Dictionary) -> void:
+func _upsert_keyframe(t: float, transforms: Dictionary, preview_flags: Variant = null, foot_pins: Variant = null) -> void:
+	var saved_flags: Dictionary = side_panel._weapon_preview_flip.duplicate() if preview_flags == null else preview_flags.duplicate()
+	var saved_pins: Dictionary = qol.capture_foot_pins() if foot_pins == null else foot_pins.duplicate()
 	for kf in _keyframes:
 		if abs(kf["time"] - t) < 0.001:
 			kf["transforms"] = transforms
+			kf["preview_flips"] = saved_flags
+			kf["foot_pins"] = saved_pins
 			_refresh_timeline_markers()
 			return
-	_keyframes.append({"time": t, "transforms": transforms})
+	_keyframes.append({"time": t, "transforms": transforms, "preview_flips": saved_flags, "foot_pins": saved_pins})
 	_keyframes.sort_custom(func(a, b): return a["time"] < b["time"])
 	_refresh_timeline_markers()
 
@@ -926,6 +991,8 @@ func _on_timeline_shift_drag_ended() -> void:
 ## be stamped onto another point on the timeline with "Paste key".
 func _on_copy_key_requested() -> void:
 	_copied_pose = MdlExporter.capture_pose($Rig)
+	_copied_preview_flips = side_panel._weapon_preview_flip.duplicate()
+	_copied_foot_pins = qol.capture_foot_pins()
 	side_panel.set_status("Pose copied (t=%.2fs)." % side_panel.timeline.current_time)
 
 ## Overwrites (or creates) the keyframe at the current playhead time with
@@ -935,8 +1002,11 @@ func _on_paste_key_requested() -> void:
 		side_panel.set_status("Nothing copied yet — use \"Copy key\" first.")
 		return
 	_push_undo_snapshot()
+	_playing = false
+	side_panel.set_playing(false)
+	if qol != null: qol.release_constraints()
 	var t: float = side_panel.timeline.current_time
-	_upsert_keyframe(t, _copied_pose.duplicate())
+	_upsert_keyframe(t, _copied_pose.duplicate(), _copied_preview_flips, _copied_foot_pins)
 	_apply_pose_at_time(t)
 	side_panel.set_status("Pose pasted at %.2fs." % t)
 
@@ -949,33 +1019,170 @@ func _is_ik_component(component_id: String) -> bool:
 ## Copies only the currently selected component's pose (its IK target/pole/
 ## hand-or-foot orientation, or its FK rotation — plus the body position for
 ## the pelvis), as opposed to "Copy key" which grabs the entire rig.
+func _rest_basis_in_rig(node: Node3D) -> Basis:
+	if node == $Rig: return Basis.IDENTITY
+	var local: Transform3D = _rest_transforms.get(node, node.transform)
+	var parent := node.get_parent() as Node3D
+	return _rest_basis_in_rig(parent) * local.basis if parent != null else local.basis
+
+## Mirror the *current* pose, not the whole timeline. Read both sides before
+## writing either one; otherwise the first overwrite destroys the second side.
+## Reflect facing in Front view while preserving the root position.
+## Weapon-attachment dummies (rhand/lhand, the R.Wpn/L.Wpn mounts) are part
+## of MdlExporter.capture_pose and are mirrored with their respective hands.
+## The game still equips right-hand weapons on rhand: this changes the pose,
+## not NWN's equipment slot.
+func _on_mirror_entire_pose_requested() -> void:
+	var current_pose: Dictionary = MdlExporter.capture_pose($Rig)
+	if current_pose.is_empty():
+		side_panel.set_status("No pose available to mirror.")
+		return
+	var mirrored_pose: Dictionary = PoseMirror.mirror_pose(current_pose, _rest_transforms, rig_controller, $Rig, side_panel.has_dual_wield_weapons())
+	_push_undo_snapshot()
+	_playing = false
+	side_panel.set_playing(false)
+	if qol != null: qol.release_constraints()
+	_zero_basis_overrides.clear()
+	_apply_transforms(mirrored_pose)
+	# Mirror equipment placement, never its mesh geometry or handedness.
+	side_panel.set_all_weapon_preview_flips({})
+	if rig_controller.all_body_selected():
+		var mirrored_root: Node3D = rig_controller.find_node("rootdummy")
+		if mirrored_root != null:
+			side_panel.transform_panel.set_rotation_fields(_basis_to_euler_degrees(mirrored_root.basis))
+	side_panel.set_status("Mirrored entire pose and weapon placement. Model shape preserved; mirrored left/right in Front view. Set to key; Ctrl+Z to undo.")
+
+func _on_mirror_selected_requested() -> void:
+	if rig_controller.selected_components.is_empty():
+		side_panel.set_status("Select parts to mirror first.")
+		return
+	if rig_controller.all_body_selected():
+		_on_mirror_entire_pose_requested()
+		return
+	var current := MdlExporter.capture_pose($Rig)
+	var mirrored := PoseMirror.mirror_pose(current,_rest_transforms,rig_controller,$Rig)
+	var updates := {}
+	var attachments: Array[String] = []
+	for id in rig_controller.selected_components:
+		for name in rig_controller.get_component_chain(id):
+			if name in PoseMirror.ATTACHMENT_NODES:
+				if name not in attachments: attachments.append(name)
+				continue
+			var target := PoseMirror._source_name(name,current)
+			if mirrored.has(target): updates[target] = mirrored[target]
+	var combined := current.duplicate()
+	combined.merge(updates,true)
+	var root_node: Node3D = rig_controller.find_node("rootdummy")
+	var root_frame := PoseMirror._snapshot_global(root_node,current,$Rig)
+	var reflection := root_frame.basis*PoseMirror.REFLECT_X*root_frame.basis.inverse()
+	for name in attachments:
+		var node: Node3D = rig_controller.find_node(name)
+		var old := PoseMirror._snapshot_global(node,current,$Rig)
+		var desired := Transform3D(reflection*old.basis*PoseMirror.REFLECT_X,root_frame.origin+reflection*(old.origin-root_frame.origin))
+		var parent_after := PoseMirror._snapshot_global(node.get_parent(),combined,$Rig)
+		updates[name] = parent_after.affine_inverse()*desired
+	if updates.is_empty(): return
+	_push_undo_snapshot()
+	_playing = false
+	side_panel.set_playing(false)
+	if qol != null: qol.release_constraints()
+	_apply_transforms(updates)
+	side_panel.set_status("Mirrored selected parts. Set to save this key; Ctrl+Z to undo.")
+
+func _on_mirror_selection_requested(from_left: bool) -> void:
+	var source_prefix := "l" if from_left else "r"
+	var target_prefix := "r" if from_left else "l"
+	var side_prefix := "left_" if from_left else "right_"
+	var reflected := Basis(Vector3(-1,0,0), Vector3(0,1,0), Vector3(0,0,1))
+	var poses := {}
+	for id in rig_controller.selected_components:
+		if not id.begins_with(side_prefix): continue
+		for name in rig_controller.get_component_chain(id):
+			if not name.begins_with(source_prefix): continue
+			var source: Node3D = rig_controller.find_node(name)
+			var target_name: String = target_prefix + name.substr(1)
+			var target: Node3D = rig_controller.find_node(target_name)
+			if source == null or target == null: continue
+			var source_rest: Transform3D = _rest_transforms.get(source, source.transform)
+			var target_rest: Transform3D = _rest_transforms.get(target, target.transform)
+			# Use native rest frames: left/right bone axes need not be identical.
+			var parent_map: Basis = _rest_basis_in_rig(target.get_parent()).inverse() * reflected * _rest_basis_in_rig(source.get_parent())
+			var bone_map: Basis = _rest_basis_in_rig(source).inverse() * reflected * _rest_basis_in_rig(target)
+			var rotation: Basis = parent_map * source.basis * bone_map
+			var position: Vector3 = target_rest.origin + parent_map * (source.position - source_rest.origin)
+			poses[target_name] = Transform3D(rotation, position)
+	if poses.is_empty():
+		side_panel.set_status("Select parts on the source side first: left for L → R, right for R → L.")
+		return
+	_push_undo_snapshot()
+	_playing = false
+	side_panel.set_playing(false)
+	if qol != null: qol.release_constraints()
+	_apply_transforms(poses)
+	side_panel.set_status("Mirrored %d joints. Set a key to save the pose; Ctrl+Z to undo." % poses.size())
+
 func _on_copy_selection_requested() -> void:
 	var component_id: String = rig_controller.selected_component
 	if component_id == "":
 		side_panel.set_status("Select something first.")
 		return
 
-	if _is_ik_component(component_id):
-		var t: Dictionary = _limb_targets[component_id]
-		_copied_component_pose = {
-			"type": "ik",
-			"target": t["target"],
-			"pole": t["pole"],
-			"end_basis": t["end_basis"],
-		}
-	else:
-		var node: Node3D = rig_controller.get_component_root_node(component_id)
-		_copied_component_pose = {"type": "fk", "basis": node.basis}
-		if component_id == "pelvis":
-			var root_dummy: Node3D = rig_controller.find_node("rootdummy")
-			if root_dummy != null:
-				_copied_component_pose["root_position"] = root_dummy.global_position
+	if rig_controller.selected_components.size() > 1:
+		var transforms := {}
+		for id in rig_controller.selected_components:
+			for name in rig_controller.get_component_chain(id):
+				var selected_node: Node3D = rig_controller.find_node(name)
+				if selected_node != null: transforms[name] = selected_node.transform
+		if rig_controller.all_body_selected(): transforms = MdlExporter.capture_pose($Rig)
+		var roots := {}
+		for selected_root in rig_controller.selection_roots():
+			transforms[String(selected_root.name)] = selected_root.transform
+			roots[String(selected_root.name)] = selected_root.global_transform
+		_copied_component_pose = {"type": "group", "components": rig_controller.selected_components.duplicate(), "transforms": transforms, "roots": roots, "rig_bases": _selection_rig_bases(transforms)}
+		side_panel.set_status("Copied %d selected parts (position and rotation)." % rig_controller.selected_components.size())
+		return
+
+	var transforms := {}
+	var rest := {}
+	var chain: Array[String] = rig_controller.get_component_chain(component_id)
+	for name in chain:
+		var node: Node3D = rig_controller.find_node(name)
+		if node != null:
+			transforms[name] = node.transform
+			rest[name] = _rest_transforms.get(node,node.transform)
+	_copied_component_pose = {"type":"single", "component":component_id, "chain":chain.duplicate(), "transforms":transforms, "rest":rest, "rig_bases":_selection_rig_bases(transforms)}
 
 	side_panel.set_status("Copied %s." % component_id)
 
 ## Applies the copied component pose onto whatever's currently selected, as
 ## long as it's the same kind (IK limb onto IK limb, FK part onto FK part) —
 ## e.g. copy the right hand's grip and paste it onto the left hand.
+func _selection_rig_bases(transforms: Dictionary) -> Dictionary:
+	var bases := {}
+	for name in transforms:
+		var node: Node3D = rig_controller.find_node(name)
+		if node != null: bases[name] = $Rig.global_basis.inverse() * node.global_basis
+	return bases
+
+## Keep joints attached with local positions, but preserve their copied visible
+## orientation even when the new key has a different root/pelvis/torso rotation.
+## Parent-first ordering also handles selections made by clicking feet first.
+func _apply_copied_selection(transforms: Dictionary, rig_bases: Dictionary) -> void:
+	var nodes: Array[Node3D] = []
+	for name in transforms:
+		var node: Node3D = rig_controller.find_node(name)
+		if node != null:
+			_zero_basis_overrides.erase(node)
+			node.transform = transforms[name]
+			nodes.append(node)
+	nodes.sort_custom(func(a: Node3D,b: Node3D): return a.get_path().get_name_count() < b.get_path().get_name_count())
+	for node in nodes:
+		if rig_bases.has(String(node.name)):
+			node.global_basis = $Rig.global_basis * rig_bases[String(node.name)]
+	_resync_limb_targets_from_current_pose()
+	if rig_controller.selected_component != "": _on_component_selected(rig_controller.selected_component)
+	_refresh_all_pole_handles()
+
 func _on_paste_selection_requested() -> void:
 	if _copied_component_pose.is_empty():
 		side_panel.set_status("Nothing copied yet — use \"Copy sel.\" first.")
@@ -985,27 +1192,55 @@ func _on_paste_selection_requested() -> void:
 		side_panel.set_status("Select something to paste onto first.")
 		return
 
-	var is_ik := _is_ik_component(component_id)
-	var copy_type: String = _copied_component_pose["type"]
-	if (copy_type == "ik") != is_ik:
-		side_panel.set_status("Can't paste an IK limb's pose onto an FK part (or vice versa).")
+	if _copied_component_pose.type == "group":
+		var copied_ids: Array = _copied_component_pose.components
+		if copied_ids.size() != rig_controller.selected_components.size():
+			side_panel.set_status("Select the same parts as the copied group before pasting.")
+			return
+		for id in copied_ids:
+			if id not in rig_controller.selected_components:
+				side_panel.set_status("Select the same parts as the copied group before pasting.")
+				return
+		_push_undo_snapshot()
+		_playing = false
+		side_panel.set_playing(false)
+		if qol != null: qol.release_constraints()
+		_apply_copied_selection(_copied_component_pose.transforms,_copied_component_pose.get("rig_bases",{}))
+		_refresh_transform_panel()
+		side_panel.set_status("Pasted %d selected parts (position and rotation)." % copied_ids.size())
+		return
+	if rig_controller.selected_components.size() > 1:
+		side_panel.set_status("Copy the complete selection before pasting onto a group.")
 		return
 
+	var source_chain: Array = _copied_component_pose.get("chain",[])
+	var target_chain: Array[String] = rig_controller.get_component_chain(component_id)
+	if source_chain.size() != target_chain.size():
+		side_panel.set_status("Select a matching part or limb before pasting.")
+		return
+	var updates := {}
+	for index in range(source_chain.size()):
+		var source_name: String = source_chain[index]
+		var target_name: String = target_chain[index]
+		var target: Node3D = rig_controller.find_node(target_name)
+		if target == null or not _copied_component_pose.transforms.has(source_name): continue
+		var copied: Transform3D = _copied_component_pose.transforms[source_name]
+		if source_name != target_name:
+			# Cross-part paste transfers the local rest-relative offset, keeping
+			# the destination joint attached to its own native parent.
+			var source_rest: Transform3D = _copied_component_pose.rest[source_name]
+			var target_rest: Transform3D = _rest_transforms.get(target,target.transform)
+			copied = target_rest * source_rest.affine_inverse() * copied
+		updates[target_name] = copied
+	if updates.is_empty(): return
 	_push_undo_snapshot()
-	if is_ik:
-		_limb_targets[component_id]["target"] = _copied_component_pose["target"]
-		_limb_targets[component_id]["pole"] = _copied_component_pose["pole"]
-		_limb_targets[component_id]["end_basis"] = _copied_component_pose["end_basis"]
-	else:
-		var node: Node3D = rig_controller.get_component_root_node(component_id)
-		if node != null:
-			node.basis = _copied_component_pose["basis"]
-		if component_id == "pelvis" and _copied_component_pose.has("root_position"):
-			var root_dummy: Node3D = rig_controller.find_node("rootdummy")
-			if root_dummy != null:
-				root_dummy.global_position = _copied_component_pose["root_position"]
-	_on_component_selected(component_id) # refresh handles/gizmo to the new pose
-	side_panel.set_status("Pasted onto %s." % component_id)
+	_playing = false
+	side_panel.set_playing(false)
+	if qol != null: qol.release_constraints()
+	var copied_bases: Dictionary = _copied_component_pose.get("rig_bases",{}) if component_id == _copied_component_pose.get("component","") else {}
+	_apply_copied_selection(updates,copied_bases)
+	_refresh_transform_panel()
+	side_panel.set_status("Pasted position and rotation onto %s." % component_id)
 
 ## Previews the rig at time t by interpolating between the two keyframes
 ## bracketing it (independent per-node lerp/slerp — the same way NWN's own
@@ -1046,6 +1281,19 @@ func _apply_pose_at_time(t: float) -> void:
 		var basis := Basis(qa.slerp(qb, blend))
 		blended[node_name] = Transform3D(basis, origin)
 	_apply_transforms(blended)
+	# Preview-only reflection follows each saved key, including during scrub.
+	# It is intentionally discrete: the Aurora MDL format has rotations but
+	# no per-keyframe geometry mirroring for equipment models.
+	if true:
+		var flags: Dictionary = a.get("preview_flips", {}) if blend < 0.5 else b.get("preview_flips", {})
+		side_panel.set_all_weapon_preview_flips(flags)
+	# Locks are editing metadata at an exact key, never an interpolation solver.
+	var pins_for_key := {}
+	for key in [a,b]:
+		if absf(float(key.time)-t) < 0.00001:
+			pins_for_key = key.get("foot_pins",{})
+			break
+	if qol != null: qol.restore_foot_pins(pins_for_key)
 
 func _apply_transforms(transforms: Dictionary) -> void:
 	for node_name in transforms.keys():
@@ -1058,7 +1306,24 @@ func _apply_transforms(transforms: Dictionary) -> void:
 		_on_component_selected(current_selection)
 	_refresh_all_pole_handles()
 
+func _save_current_foot_pin_flags() -> void:
+	if qol == null or _playing: return
+	# Persist the solved pose, not just the editing checkbox. This also handles
+	# Save immediately after a transform edit, before the next process frame.
+	var has_pins: bool = not qol.pins.is_empty()
+	qol.apply_constraints()
+	for key in _keyframes:
+		if absf(float(key.time)-side_panel.timeline.current_time) < 0.00001:
+			if has_pins:
+				var solved := MdlExporter.capture_pose($Rig)
+				if key.transforms != solved:
+					_push_undo_snapshot()
+					key.transforms = solved
+			key["foot_pins"] = qol.capture_foot_pins()
+			return
+
 func _on_save_file_requested(path: String, anim_name: String, pose_only: bool = false) -> void:
+	_save_current_foot_pin_flags()
 	var content: String
 	if pose_only or _keyframes.is_empty():
 		content = MdlExporter.export_pose($Rig, anim_name)
@@ -1075,7 +1340,18 @@ func _on_save_file_requested(path: String, anim_name: String, pose_only: bool = 
 	if write_error != OK:
 		side_panel.set_status("Save failed: %s" % error_string(write_error))
 		return
-	side_panel.set_status("Saved: %s" % path)
+	# A NWN MDL animation contains proper rotations/translations only: a
+	# reflected preview MeshInstance3D is NOT part of the equipped game asset.
+	var has_flipped_preview: bool = false
+	for flag in side_panel._weapon_preview_flip.values():
+		if bool(flag): has_flipped_preview = true
+	for keyframe in _keyframes:
+		for flag in keyframe.get("preview_flips", {}).values():
+			if bool(flag): has_flipped_preview = true
+	if has_flipped_preview:
+		side_panel.set_status("Saved MDL: %s. Note: exact mirrored weapon geometry is preview-only; the game needs a mirrored weapon model." % path)
+	else:
+		side_panel.set_status("Saved: %s" % path)
 
 # ---------------------------------------------------------------------------
 # Transform panel
@@ -1094,7 +1370,7 @@ func _refresh_transform_panel() -> void:
 	var panel: VBoxContainer = side_panel.transform_panel
 	if not panel.visible or panel.any_field_focused():
 		return
-	if rig_controller.selected_components.size() > 1:
+	if only_selected or rig_controller.selected_components.size() > 1:
 		panel.set_position_fields(_translation_anchor())
 		panel.set_rotation_fields(_basis_to_euler_degrees(gizmo.target.basis))
 		return
@@ -1121,12 +1397,16 @@ func _refresh_transform_panel() -> void:
 		var node: Node3D = rig_controller.get_component_root_node(component_id)
 		if node != null:
 			if component_id != "pelvis":
-				panel.set_position_fields(node.global_position)
+				panel.set_position_fields(gizmo.pivot_world_position() if node == gizmo.target else node.global_position)
 			panel.set_rotation_fields(_basis_to_euler_degrees(node.basis))
 
 func _on_panel_position_changed(v: Vector3) -> void:
 	_push_undo_snapshot()
 	var component_id: String = rig_controller.selected_component
+	if only_selected:
+		_begin_selection_translation()
+		_translate_selection(v)
+		return
 	if rig_controller.selected_components.size() > 1 or (_active_ik_component == "" and component_id != "pelvis"):
 		_begin_selection_translation()
 		_translate_selection(v)
@@ -1153,12 +1433,18 @@ func _on_panel_rotation_changed(v: Vector3) -> void:
 	_rotate_selection(_euler_degrees_to_basis(v))
 
 func _rotate_selection(value: Basis) -> void:
+	if only_selected:
+		get_node("IsolatedSelection").rotate(value)
+		return
 	if gizmo.target == null: return
 	var delta: Basis = gizmo.target.basis.inverse() * value
 	if rig_controller.selected_components.size() > 1:
 		for node in rig_controller.selection_roots(): node.basis = node.basis * delta
 	else:
+		var pivot: Vector3 = gizmo.pivot_world_position()
 		gizmo.target.basis = value
+		if not gizmo.pivot_offset.is_zero_approx():
+			gizmo.target.global_position += pivot - gizmo.pivot_world_position()
 	_resync_limb_targets_from_current_pose()
 
 func _on_open_file_requested(path: String, memory_slot: int = -1) -> void:
@@ -1194,6 +1480,9 @@ func _on_open_file_requested(path: String, memory_slot: int = -1) -> void:
 		side_panel.set_status("Error: could not parse file (no 'newanim' found).")
 		return
 
+	# Imported NWN MDL contains no preview handedness metadata; reset the
+	# exact mirror of a previously displayed editor-only weapon model.
+	side_panel.set_all_weapon_preview_flips({})
 	side_panel.timeline.clear_selection()
 	_keyframes = result["keyframes"]
 	_anim_length = result["length"]
@@ -1473,6 +1762,9 @@ func _on_retarget_bake_requested() -> void:
 		return
 
 	_push_undo_snapshot()
+	# Imported NWN MDL contains no preview handedness metadata; reset the
+	# exact mirror of a previously displayed editor-only weapon model.
+	side_panel.set_all_weapon_preview_flips({})
 	side_panel.timeline.clear_selection()
 	_keyframes = result["keyframes"]
 	_anim_length = result["length"]
@@ -1532,7 +1824,7 @@ func _apply_glb_source_xform() -> void:
 	_retarget_anim_scene.position = side_panel.get_source_xform("glb").origin
 	_sync_retarget_overlay(side_panel.timeline.current_time)
 
-# Seven session-only slots: Save stores a pose; Open stores a complete animation.
+# Five session-only slots: Save stores a pose; Open stores a complete animation.
 var _pose_memory: Array = [null, null, null, null, null, null, null]  # pose snapshots
 var _pose_memory_names: Array[String] = ["", "", "", "", "", "", ""]
 var _pose_memory_clips: Array = [null, null, null, null, null, null, null]
@@ -1561,6 +1853,7 @@ func _import_pose_memory(path: String, slot: int) -> void:
 	side_panel.set_status("Stored %s in slot %d. Main animation unchanged." % [result.anim_name,slot+1])
 
 func _on_pose_memory_save(slot: int) -> void:
+	if qol != null and not _playing: qol.apply_constraints()
 	_pose_memory_clips[slot] = null
 	_pose_memory[slot] = MdlExporter.capture_pose($Rig)
 	_pose_memory_names[slot] = side_panel.get_anim_name() if not side_panel.get_anim_name().is_empty() else "Untitled pose"
@@ -2309,6 +2602,6 @@ func _nudge_selection(event: InputEventKey) -> bool:
 	if _playing: _on_play_toggled(false)
 	var origin := _translation_anchor()
 	if _active_ik_component != "": origin = _limb_targets[_active_ik_component]["target"]
-	elif rig_controller.selected_components.size() == 1 and rig_controller.selected_component == "pelvis": origin = rig_controller.find_node("rootdummy").global_position
+	elif not only_selected and rig_controller.selected_components.size() == 1 and rig_controller.selected_component == "pelvis": origin = rig_controller.find_node("rootdummy").global_position
 	_on_panel_position_changed(origin + directions[event.keycode] * .01)
 	return true

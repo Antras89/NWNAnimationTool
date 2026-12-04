@@ -38,6 +38,8 @@ static func definitions() -> Array[ComponentDef]:
 		var prefix := "r" if side == "right" else "l"
 		for part in [["upper_arm", "bicep_g"], ["forearm", "forearm_g"], ["hand", "hand_g"], ["thigh", "thigh_g"], ["calf", "shin_g"], ["foot", "foot_g"]]:
 			list.append(ComponentDef.new(side + "_" + part[0], [prefix + part[1]], false))
+	for bone in ["fb1_g01", "fb2_g01", "fb4_g01"]:
+		list.append(ComponentDef.new(bone, [bone], false))
 	return list
 
 ## Maps every node name in every component chain to its component id.

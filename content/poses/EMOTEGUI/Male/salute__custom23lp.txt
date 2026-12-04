@@ -1,0 +1,215 @@
+# /salute | Salute | Male | a_ba_non_combat2
+newanim custom23lp a_ba_non_combat2
+  length 0
+  transtime 0.25
+  animroot a_ba_non_combat2
+  node dummy a_ba_non_combat2
+    parent NULL
+  endnode
+  node trimesh rootdummy
+    parent a_ba_non_combat2
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    position -0.00336 0.0205 1.2072
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh torso_g
+    parent rootdummy
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh rbicep_g
+    parent torso_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0.86321549138586595 -0.4300977700080939 -0.2643386533701092 1.9410500134856667
+  endnode
+  node trimesh rforearm_g
+    parent rbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0.91599779639211776 0.35159916481300779 0.19319954530893643 2.0425799175187582
+  endnode
+  node trimesh rhand_g
+    parent rforearm_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0.12223964048818663 -0.19957940083025827 -0.9722270995284763 0.34902998148235054
+  endnode
+  node dummy rhand
+    parent rhand_g
+  endnode
+  node trimesh rshould_g
+    parent rbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+  endnode
+  node trimesh lbicep_g
+    parent torso_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh lforearm_g
+    parent lbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation -0.19698855513068317 -0.98021284026972733 0.01944985650023752 0.20082999841826563
+  endnode
+  node dummy lforearm
+    parent lforearm_g
+  endnode
+  node trimesh g_ashto_011a
+    parent lforearm
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+  endnode
+  node trimesh lhand_g
+    parent lforearm_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node dummy lhand
+    parent lhand_g
+  endnode
+  node trimesh lshould_g
+    parent lbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+  endnode
+  node trimesh neck_g
+    parent torso_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh head_g
+    parent neck_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 1 0 0 0.13551999609738852
+  endnode
+  node dummy impact
+    parent torso_g
+  endnode
+  node trimesh pelvis_g
+    parent rootdummy
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh lthigh_g
+    parent pelvis_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh lshin_g
+    parent lthigh_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh lfoot_g
+    parent lshin_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh rthigh_g
+    parent pelvis_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh rshin_g
+    parent rthigh_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+  node trimesh rfoot_g
+    parent rshin_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientation 0 0 0 0
+  endnode
+doneanim custom23lp a_ba_non_combat2

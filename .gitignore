@@ -33,3 +33,9 @@ __pycache__/
 
 # Downloaded MediaPipe model
 ai_pose/*.task
+
+/dist/
+/installer/.tools/
+/content/**/*.import
+
+/.build-tools/

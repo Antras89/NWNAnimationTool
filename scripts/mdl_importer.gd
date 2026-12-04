@@ -9,6 +9,7 @@ class_name MdlImporter
 static func parse(text: String, rig_root: Node3D) -> Variant:
 	var anim_name := ""
 	var length := 1.0
+	var foot_pins := {}
 	var position_data := {} # node_name -> Array[Array[float]] (time, x, y, z)
 	var orientation_data := {} # node_name -> Array[Array[float]] (time, x, y, z, angle)
 
@@ -18,6 +19,11 @@ static func parse(text: String, rig_root: Node3D) -> Variant:
 
 	for raw_line in text.split("\n"):
 		var line := raw_line.replace("\t", " ").strip_edges()
+		if line.begins_with("# nwn_tool_foot_pins "):
+			var fields := line.split(" ",false)
+			if fields.size()==5 and fields[2].is_valid_float():
+				foot_pins[fields[2].to_float()] = {"left_leg": fields[3]=="1", "right_leg": fields[4]=="1"}
+			continue
 		if line.begins_with("newanim "):
 			if found_newanim: return null # Full banks must select one clip first.
 			var parts := line.split(" ", false)
@@ -84,7 +90,7 @@ static func parse(text: String, rig_root: Node3D) -> Variant:
 			var axis := MdlExporter._from_nwn_space(Vector3(entry[1], entry[2], entry[3]))
 			var angle: float = entry[4]
 			var basis := Basis()
-			if abs(angle) > 0.0001 and axis.length() > 0.0001:
+			if abs(angle) > 0.000000001 and axis.length() > 0.000000001:
 				basis = Basis(axis.normalized(), angle)
 			var old_origin: Vector3 = transforms[node_name].origin
 			transforms[node_name] = Transform3D(basis, old_origin)
@@ -94,7 +100,10 @@ static func parse(text: String, rig_root: Node3D) -> Variant:
 			if pentry != null:
 				var pos := MdlExporter._from_nwn_space(Vector3(pentry[1], pentry[2], pentry[3]))
 				transforms[node_name] = Transform3D(transforms[node_name].basis, pos)
-		keyframes.append({"time": t, "transforms": transforms})
+		var key := {"time": t, "transforms": transforms}
+		for pin_time in foot_pins:
+			if absf(float(pin_time)-float(t)) < 0.00001: key["foot_pins"] = foot_pins[pin_time].duplicate()
+		keyframes.append(key)
 
 	return {"anim_name": anim_name, "length": length, "keyframes": keyframes}
 
@@ -116,6 +125,9 @@ static func _find_entry_at_time(entries: Array, t: float) -> Variant:
 		var ax=Vector3(lo[1],lo[2],lo[3]);var bx=Vector3(hi[1],hi[2],hi[3])
 		var qa=Quaternion(ax.normalized(),lo[4]) if ax.length()>.00001 else Quaternion.IDENTITY
 		var qb=Quaternion(bx.normalized(),hi[4]) if bx.length()>.00001 else Quaternion.IDENTITY
-		var q=qa.slerp(qb,f).normalized();var axis=q.get_axis()
-		return [t,axis.x,axis.y,axis.z,q.get_angle()]
+		var q=qa.slerp(qb,f).normalized()
+		var vector=Vector3(q.x,q.y,q.z)
+		var magnitude=vector.length()
+		var axis=vector/magnitude if magnitude>0.000000001 else Vector3.UP
+		return [t,axis.x,axis.y,axis.z,2.0*atan2(magnitude,q.w)]
 	return entries[-1]

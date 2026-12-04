@@ -17,6 +17,10 @@ import json
 import urllib.request
 
 MODEL_PATH = os.environ.get("NWN_POSE_MODEL", os.path.join(os.path.dirname(os.path.abspath(__file__)), "pose_landmarker_full.task"))
+_BUNDLED_MODEL = os.path.join(os.path.dirname(sys.executable), "pose_landmarker_full.task")
+if "NWN_POSE_MODEL" not in os.environ and os.path.isfile(_BUNDLED_MODEL):
+    MODEL_PATH = _BUNDLED_MODEL
+
 MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/"
     "pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"

@@ -50,6 +50,7 @@ func _build_pick_colliders() -> void:
 	for node_name in _node_to_component.keys():
 		var target_node := _find_descendant(rig_root, node_name)
 		if target_node == null or not (target_node is Node3D):
+			if node_name in ["fb1_g01", "fb2_g01", "fb4_g01"]: continue # Optional cloth helpers.
 			push_warning("RigController: node '%s' not found or not a Node3D" % node_name)
 			continue
 		var component_id: String = _node_to_component[node_name]
@@ -124,7 +125,7 @@ func reset_component_pick(component_id: String, node_name: String) -> void:
 	_add_pick_body(component_id, node_name, target_node, DUMMY_PICK_SIZE, Vector3.ZERO)
 
 func _find_descendant(node: Node, target_name: String) -> Node:
-	if node.name == target_name:
+	if String(node.name).to_lower() == target_name.to_lower():
 		return node
 	for child in node.get_children():
 		var found := _find_descendant(child, target_name)
@@ -274,7 +275,7 @@ func _selection_meshes(id: String) -> Array:
 func body_component_ids() -> Array[String]:
 	var ids: Array[String] = []
 	for comp in RigComponents.definitions():
-		if not comp.is_ik and comp.id not in ["right_weapon", "left_weapon", "shield"]: ids.append(comp.id)
+		if not comp.is_ik and comp.id not in ["right_weapon", "left_weapon", "shield", "fb1_g01", "fb2_g01", "fb4_g01"]: ids.append(comp.id)
 	return ids
 
 func all_body_selected() -> bool:

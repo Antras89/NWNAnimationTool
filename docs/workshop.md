@@ -18,7 +18,7 @@ The MDL helper uses Python's standard library; it does not require MediaPipe or 
 
 **Import NWN1 reference library** reads your own KEY/BIF archives and extracts local
 humanoid guards, idle clips and 2H attacks/parries. It sets `pause1` as the default
-idle pose. Game resources are not redistributed with the application. Until a local
+idle pose. The installer supplies a library snapshot; reference import can also read your own local game resources. Until a local
 idle file is configured, the original model's rest pose remains the default.
 
 The compiler adapter currently supports the EE-aware Windows `nwnmdlcomp` build
@@ -35,7 +35,7 @@ retained in `mdl_bank/vendor/LICENSE-SWLOR.txt`.
   duration and playhead. Shortcuts: Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z.
 - **Save project / Open project** use `.nwap` files. Autosave runs every 30 seconds
   after edits; **Recover autosave** restores the latest recovery document.
-- Drag a timeline dot to move one key. Shift+drag moves it and subsequent keys.
+- Drag a timeline dot to move one key. Alt+Shift+drag moves it and subsequent keys.
   Changing **Duration** scales key times proportionally.
 - Select a key in Workshop to label it or enter its time. Key labels belong to the
   project, not the NWN animation format.
@@ -130,11 +130,12 @@ All selects the whole body, and Rotation Y = 180 turns it around.
 Both hand menus offer independent local model previews, including rifle, pistol,
 staff, spear, katar, shield, training sabers/staves, vibroknife, 2H Sword and DoubleStaff.
 Shield uses the left forearm. The separate DoubleStaff switch has been removed.
-These entries require corresponding local `user://<model>/<model>.json` files and
-textures; they are not included in the repository. Standard saber/staff previews use
+These entries use corresponding bundled preview data, or personal overrides in `user://<model>/<model>.json` and textures. Standard saber/staff previews use
 `user://lightsaber/lightsaber.json` and `user://saberstaff/saberstaff.json`.
 Emitter-only models are accepted, with the same static-card preview limitations.
 
 For multi-clip GLB imports, preview and Bake consistently prefer the longest non-RESET
 clip with tracks rather than an alphabetically first short reference clip. This is
 an automatic selection heuristic, not a guarantee of correct motion retargeting.
+
+See [Windows installer and recent controls](windows-installer.md) for timeline clipboard, ghosts, per-key pins and independent weapon locks.

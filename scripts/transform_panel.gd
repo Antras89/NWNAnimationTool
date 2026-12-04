@@ -10,6 +10,7 @@ signal position_changed(v: Vector3)
 signal rotation_changed(v: Vector3) # degrees
 signal copy_selection_requested()
 signal paste_selection_requested()
+signal mirror_selection_requested(from_left: bool)
 
 @onready var component_label: Label = $ComponentLabel
 @onready var copy_selection_button: Button = $ButtonsRow/CopySelectionButton
@@ -39,6 +40,18 @@ func _ready() -> void:
 		sb.get_line_edit().add_theme_constant_override("minimum_character_width", 2)
 	copy_selection_button.pressed.connect(func(): copy_selection_requested.emit())
 	paste_selection_button.pressed.connect(func(): paste_selection_requested.emit())
+	var row := HBoxContainer.new()
+	add_child(row)
+	move_child(row, $ButtonsRow.get_index() + 1)
+	for from_left in [true, false]:
+		var button := Button.new()
+		button.text = "Mirror L → R" if from_left else "Mirror R → L"
+		button.tooltip_text = "Mirror selected parts to the opposite side. Source parts remain unchanged. Ctrl+Z to undo."
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 10)
+		row.add_child(button)
+		button.pressed.connect(func(): mirror_selection_requested.emit(from_left))
+
 
 func _on_position_field_changed(_value: float) -> void:
 	if _updating:

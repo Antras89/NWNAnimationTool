@@ -5,6 +5,8 @@ extends Control
 ## playhead moves so the rig can preview the pose at that time.
 
 signal delete_selected_requested()
+signal copy_keys_requested()
+signal paste_keys_requested()
 var selected_times: Array = []
 var selection_anchor: Variant = null
 
@@ -53,7 +55,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(0, 56)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
-	tooltip_text = "Click a key, then Shift-click another to select a range. Delete/Remove deletes selected keys. Alt+Shift-drag moves a key and all keys to its right."
+	tooltip_text = "Click a key, then Shift-click another to select a range. Ctrl+C copies selected keys; Ctrl+V pastes at the playhead, replacing matching timestamps. Delete/Remove deletes selected keys. Alt+Shift-drag moves a key and all keys to its right."
 
 func set_length(l: float) -> void:
 	length = max(l, 0.01)
@@ -71,6 +73,12 @@ func set_current_time(t: float) -> void:
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.is_command_or_control_pressed():
+		if event.keycode == KEY_C or event.keycode == KEY_V:
+			if event.keycode == KEY_C: copy_keys_requested.emit()
+			else: paste_keys_requested.emit()
+			accept_event()
+			return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_DELETE:
 		delete_selected_requested.emit()
 		accept_event()

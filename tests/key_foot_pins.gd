@@ -1,0 +1,42 @@
+extends SceneTree
+func _initialize():call_deferred("run")
+func run():
+ var app=load("res://scenes/Main.tscn").instantiate()
+ root.add_child(app)
+ await process_frame
+ app._keyframes=[]
+ app.side_panel.timeline.set_current_time(0)
+ app.qol.controls.left_leg.button_pressed=true
+ app._on_save_to_timeline_requested()
+ app.qol.restore_foot_pins({"right_leg":true})
+ app.side_panel.timeline.set_current_time(1)
+ app._on_save_to_timeline_requested()
+ app._apply_pose_at_time(0)
+ assert(app.qol.pins.has("left_leg") and not app.qol.pins.has("right_leg"))
+ app._apply_pose_at_time(1)
+ assert(not app.qol.pins.has("left_leg") and app.qol.pins.has("right_leg"))
+ app._apply_pose_at_time(.5)
+ assert(app.qol.pins.is_empty())
+ app._apply_pose_at_time(0)
+ app._on_copy_key_requested()
+ app.side_panel.timeline.set_current_time(2)
+ app._on_paste_key_requested()
+ assert(app.qol.pins.has("left_leg"))
+ var keys=app._keyframes.duplicate(true)
+ var text=MdlExporter.export_animation(app.get_node("Rig"),"pins",3,keys)
+ var parsed=MdlImporter.parse(text,app.get_node("Rig"))
+ for i in keys.size():assert(parsed.keyframes[i].foot_pins==keys[i].foot_pins)
+ app.side_panel.timeline.selected_times=[0.0,1.0]
+ var extra=app.get_node("PoseComparisonTiming")
+ extra.copy_keys()
+ app.side_panel.timeline.set_current_time(3)
+ extra.paste_keys()
+ assert(app._keyframes[-1].foot_pins.right_leg)
+ app._undo();assert(app._keyframes==keys)
+ var path="user://audit-pins.nwap"
+ assert(app.qol._write_project(path))
+ app.qol.release_constraints()
+ app.qol._load_project(path)
+ assert(app._keyframes==keys)
+ print("PASS per-key feet pins, exact-key restore, no interpolation locking, key and timeline copy, TXT and project persistence, Undo")
+ quit()

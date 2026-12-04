@@ -1,6 +1,7 @@
 extends Control
 
 signal reset_pressed()
+signal mirror_entire_pose_requested()
 signal pole_vectors_toggled(show_all: bool)
 signal save_file_requested(path: String, anim_name: String)
 signal open_file_requested(path: String)
@@ -57,6 +58,7 @@ signal video_pose_open_requested()
 @onready var open_dialog: FileDialog = $OpenDialog
 
 @onready var reset_button: Button = _sidebar.get_node("Keyframe/ResetButton")
+@onready var mirror_entire_pose_button: Button = _sidebar.get_node("Keyframe/MirrorEntirePoseButton")
 
 @onready var bake_button: Button = $BoneConfigPanel/ConfigRow/BakeButton
 @onready var load_animation_dialog: FileDialog = $LoadAnimationDialog
@@ -107,12 +109,32 @@ const FEMALE_MODEL_PATH := "res://assets/nwn/a_fa.glb"
 
 var _weapon_meshes: Dictionary = {} # hand_node_name -> MeshInstance3D
 
+# Exact mirror of preview geometry cannot be encoded into NWN orientationkey.
+# Track preview handedness separately, including when a weapon is hidden.
+var _weapon_preview_flip: Dictionary = {}
+
+func set_weapon_preview_flipped(attachment_name: String, flipped: bool) -> void:
+	var old_flag: bool = bool(_weapon_preview_flip.get(attachment_name, false))
+	if old_flag == flipped:
+		return
+	_weapon_preview_flip[attachment_name] = flipped
+	var model: MeshInstance3D = _weapon_meshes.get(attachment_name) as MeshInstance3D
+	if is_instance_valid(model):
+		model.transform = PoseMirror.mirror_preview_transform(model.transform)
+
+func set_all_weapon_preview_flips(flags: Dictionary) -> void:
+	for attachment_name in ["rhand", "lhand", "lforearm"]:
+		set_weapon_preview_flipped(attachment_name, bool(flags.get(attachment_name, false)))
+
+
 const FILE_ID_NEW := 0
 const FILE_ID_OPEN := 1
 const FILE_ID_SAVE := 2
 const FILE_ID_UNDO := 3
 const FILE_ID_FOCUS := 4
 const FILE_ID_POSE := 5
+const FILE_ID_PARTS := 6
+signal save_animation_parts_requested()
 
 const UTIL_ID_IMAGE := 0
 const UTIL_ID_VIDEO := 1
@@ -120,6 +142,8 @@ const UTIL_ID_GLB := 2
 const UTIL_ID_BULK := 3
 
 func _ready() -> void:
+	get_viewport().size_changed.connect(func(): _fit_editor_edges.call_deferred())
+	_fit_editor_edges.call_deferred()
 	# Keep numeric transforms above memory slots and prevent sideways scrolling.
 	_sidebar.move_child(transform_panel, _sidebar.get_node("PoseMemory").get_index())
 	$Sidebar/Scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -127,6 +151,7 @@ func _ready() -> void:
 	fm.add_item("New", FILE_ID_NEW)
 	fm.add_item("Open...", FILE_ID_OPEN)
 	fm.add_item("Save animation...", FILE_ID_SAVE)
+	fm.add_item("Save animation parts...", FILE_ID_PARTS)
 	fm.add_item("Export current pose...", FILE_ID_POSE)
 	fm.add_separator()
 	fm.add_item("Undo", FILE_ID_UNDO, KEY_MASK_CTRL | KEY_Z)
@@ -145,6 +170,7 @@ func _ready() -> void:
 	save_dialog.file_selected.connect(_on_save_file_selected)
 	open_dialog.file_selected.connect(_on_open_file_selected)
 	reset_button.pressed.connect(_on_reset_pressed)
+	mirror_entire_pose_button.pressed.connect(func(): mirror_entire_pose_requested.emit())
 	save_to_timeline_button.pressed.connect(_on_save_to_timeline_pressed)
 	copy_key_button.pressed.connect(func(): copy_key_requested.emit())
 	paste_key_button.pressed.connect(func(): paste_key_requested.emit())
@@ -164,7 +190,7 @@ func _ready() -> void:
 	firearm.fit_to_longest_item = false
 	firearm.custom_minimum_size.x = 100
 	firearm.clip_text = true
-	for label in ["Saber", "Rifle", "Pistol", "Staff", "Spear", "Katar", "Shield", "Training Saber 151", "Training Saber 152", "Training Saber 153", "Training Staff 071", "Training Staff 072", "Training Pike 073", "Vibroknife", "2H Sword", "DoubleStaff"]: firearm.add_item(label)
+	for label in ["Saber", "Rifle", "Pistol", "Staff", "Spear", "Katar", "Shield", "Training Saber", "Training Shoto", "Training Crossguard", "Training Staff", "Training Shoto Staff", "Training Pike", "Vibroknife", "2H Sword", "DoubleStaff", "NWN1 Staff"]: firearm.add_item(label)
 	firearm.tooltip_text = "Game weapon preview; Shield attaches to the left forearm"
 	viewport_toolbar.add_child(firearm)
 	viewport_toolbar.move_child(firearm, right_hand_weapon_button.get_index()+1)
@@ -173,7 +199,7 @@ func _ready() -> void:
 			left_shield_button.set_pressed_no_signal(true)
 			_add_weapon("lforearm", "shield", Color(.5,1.0,.3))
 			return
-		_firearm = ["", "rifle", "pistol", "staff", "spear", "katar", "shield", "wswglsbr_b_151", "wswglsbr_b_152", "wswglsbr_b_153", "wdblsbr_b_071", "wdblsbr_b_072", "wdblsbr_b_073", "vibroknife", "greatsword", "doublestaff"][index]
+		_firearm = ["", "rifle", "pistol", "staff", "spear", "katar", "shield", "wswglsbr_b_151", "wswglsbr_b_152", "wswglsbr_b_153", "wdblsbr_b_071", "wdblsbr_b_072", "wdblsbr_b_073", "vibroknife", "greatsword", "doublestaff", "nwn_staff"][index]
 		_double_staff = _firearm == "doublestaff"
 		right_hand_weapon_button.set_pressed_no_signal(true)
 		_add_weapon("rhand", "right_weapon", Color(.2,.9,1.0)))
@@ -182,17 +208,12 @@ func _ready() -> void:
 	left_picker.fit_to_longest_item = false
 	left_picker.custom_minimum_size.x = 100
 	left_picker.clip_text = true
-	for label in ["Saber", "Rifle", "Pistol", "Staff", "Spear", "Katar", "Shield", "Training Saber 151", "Training Saber 152", "Training Saber 153", "Training Staff 071", "Training Staff 072", "Training Pike 073", "Vibroknife", "2H Sword", "DoubleStaff"]: left_picker.add_item(label)
-	left_picker.tooltip_text = "Left-hand model (independent of the right hand); Shield uses the left forearm"
+	for label in ["Saber", "Rifle", "Pistol", "Staff", "Spear", "Katar", "Training Saber", "Training Shoto", "Training Crossguard", "Training Staff", "Training Shoto Staff", "Training Pike", "Vibroknife", "2H Sword", "DoubleStaff", "NWN1 Staff"]: left_picker.add_item(label)
+	left_picker.tooltip_text = "Left-hand model (independent of the right hand)"
 	viewport_toolbar.add_child(left_picker)
 	viewport_toolbar.move_child(left_picker, left_hand_weapon_button.get_index()+1)
 	left_picker.item_selected.connect(func(index: int):
-		if index == 6:
-			left_hand_weapon_button.button_pressed = false
-			left_shield_button.set_pressed_no_signal(true)
-			_add_weapon("lforearm", "shield", Color(.5,1.0,.3))
-			return
-		_left_weapon_model = ["", "rifle", "pistol", "staff", "spear", "katar", "shield", "wswglsbr_b_151", "wswglsbr_b_152", "wswglsbr_b_153", "wdblsbr_b_071", "wdblsbr_b_072", "wdblsbr_b_073", "vibroknife", "greatsword", "doublestaff"][index]
+		_left_weapon_model = ["", "rifle", "pistol", "staff", "spear", "katar", "wswglsbr_b_151", "wswglsbr_b_152", "wswglsbr_b_153", "wdblsbr_b_071", "wdblsbr_b_072", "wdblsbr_b_073", "vibroknife", "greatsword", "doublestaff", "nwn_staff"][index]
 		left_shield_button.button_pressed = false
 		left_hand_weapon_button.set_pressed_no_signal(true)
 		_add_weapon("lhand", "left_weapon", Color(1.0,.2,.2)))
@@ -269,6 +290,8 @@ func _ready() -> void:
 		this_panel.visibility_changed.connect(func():
 			if not this_panel.visible:
 				return
+			# Keep wizard controls above runtime toolbars, including their empty hit areas.
+			this_panel.move_to_front()
 			for other in wizard_panels:
 				if other != this_panel and other.visible:
 					other.visible = false)
@@ -304,6 +327,7 @@ func _on_file_menu_pressed(id: int) -> void:
 		FILE_ID_NEW: new_confirm_dialog.popup_centered()
 		FILE_ID_OPEN: _on_open_pressed()
 		FILE_ID_SAVE: _on_save_pressed()
+		FILE_ID_PARTS: save_animation_parts_requested.emit()
 		FILE_ID_POSE: _on_save_pose_pressed()
 		FILE_ID_UNDO: undo_requested.emit()
 		FILE_ID_FOCUS: focus_requested.emit()
@@ -450,6 +474,8 @@ func _add_weapon(hand_node_name: String, component_id: String, color: Color) -> 
 			actual = builder.build(component_id == "right_weapon" and _double_staff)
 		if actual != null:
 			hand.add_child(actual)
+			if bool(_weapon_preview_flip.get(hand_node_name, false)):
+				actual.transform = PoseMirror.mirror_preview_transform(actual.transform)
 			_weapon_meshes[hand_node_name] = actual
 			if rig_controller != null: rig_controller.set_component_pick_mesh(component_id,hand_node_name,actual)
 			set_status("Game weapon: " + str(actual.get_meta("game_resource")) + " (original scale and attachment)")
@@ -508,6 +534,8 @@ func _add_weapon(hand_node_name: String, component_id: String, color: Color) -> 
 	hand.add_child(mi)
 	if component_id != "shield":
 		align_weapon_grip(mi, hand, component_id == "right_weapon" and _double_staff, component_id == "right_weapon")
+	if bool(_weapon_preview_flip.get(hand_node_name, false)):
+		mi.transform = PoseMirror.mirror_preview_transform(mi.transform)
 	_weapon_meshes[hand_node_name] = mi
 	if rig_controller != null:
 		rig_controller.set_component_pick_mesh(component_id, hand_node_name, mi)
@@ -531,7 +559,7 @@ func set_bulk_running(running: bool) -> void:
 		image_pose_panel.visible = true
 	utility_menu.disabled = running
 	ai_load_image_button.disabled = running
-	image_pose_panel.get_node("Body/BulkButton").disabled = running
+	image_pose_panel.get_node("Scroll/Body/BulkButton").disabled = running
 
 func _on_ai_image_selected(path: String) -> void:
 	image_pose_panel.get_node("Scroll/Body/ImageRow/ImagePathLabel").text = path.get_file()
@@ -683,3 +711,38 @@ func _attach_hilt(blade: MeshInstance3D, double_staff: bool) -> void:
 		ring.position.y = offset
 		ring.material_override = metal
 		grip.add_child(ring)
+
+func _fit_editor_edges() -> void:
+	# Respect the controls' actual minimum width instead of clipping them at 200px.
+	var extent := get_viewport().get_visible_rect().size
+	var sidebar_width := maxf(200.0, _sidebar.get_combined_minimum_size().x + 28.0)
+	$Sidebar.position = Vector2(0,26)
+	$Sidebar.size = Vector2(sidebar_width, maxf(32.0,extent.y-26.0))
+	var cameras := get_node_or_null("CameraToolbar") as HFlowContainer
+	if cameras == null:
+		cameras = HFlowContainer.new()
+		cameras.name = "CameraToolbar"
+		add_child(cameras)
+		cameras.resized.connect(func(): _fit_editor_edges.call_deferred())
+		viewport_toolbar.resized.connect(func(): _fit_editor_edges.call_deferred())
+		for control in viewport_toolbar.get_children():
+			if control is Button and (str(control.name).begins_with("View") or control.text == "All"):
+				control.reparent(cameras)
+	cameras.position = Vector2(sidebar_width+8.0,viewport_toolbar.get_rect().end.y+6.0)
+	cameras.size.x = maxf(100.0,extent.x-sidebar_width-16.0)
+	viewport_toolbar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	viewport_toolbar.alignment = FlowContainer.ALIGNMENT_BEGIN
+	viewport_toolbar.offset_top = 26.0
+	viewport_toolbar.offset_left = sidebar_width + 8.0
+	viewport_toolbar.offset_right = -8.0
+	$TimelineRow.offset_left = sidebar_width + 8.0
+
+## Use actual live previews, including changes made through equipment toggles.
+func has_dual_wield_weapons() -> bool:
+	for mount in ["rhand", "lhand"]:
+		var preview = _weapon_meshes.get(mount)
+		if not is_instance_valid(preview):
+			return false
+		if preview.is_queued_for_deletion() or not preview.is_visible_in_tree():
+			return false
+	return true

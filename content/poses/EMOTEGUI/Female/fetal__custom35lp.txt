@@ -1,0 +1,251 @@
+# /fetal | HoldHeadLow | Female | a_ba_non_combat2
+newanim custom35lp a_ba_non_combat2
+  length 0.667
+  transtime 0.25
+  animroot a_ba_non_combat2
+  node dummy a_ba_non_combat2
+    parent NULL
+  endnode
+  node trimesh rootdummy
+    parent a_ba_non_combat2
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    positionkey 2
+         0.0000000   -0.0033600   -0.1880100    0.5323500
+         0.3330000   -0.0033600   -0.2056300    0.4996100
+
+  orientationkey 2
+    0 0 0 0 0
+    0.33300000429153442 0 0 0 0
+  endnode
+  node trimesh torso_g
+    parent rootdummy
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 -1 0 0 1.1251100242647551
+    0.33300000429153442 -1 0 0 1.1985499885508228
+  endnode
+  node trimesh rbicep_g
+    parent torso_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.9712603609346282 0.2040700844409834 0.12251004821395585 1.9450098857780249
+    0.33300000429153442 0.97222605735700507 0.19744919611123618 0.12565949367668178 1.9957599075240953
+  endnode
+  node trimesh rforearm_g
+    parent rbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.95197809235016728 0.016159967139606914 0.30573937781611177 2.3732700692628161
+    0.33300000429153442 0.95197809235016728 0.016159967139606914 0.30573937781611177 2.3732700692628161
+  endnode
+  node trimesh rhand_g
+    parent rforearm_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.046930118763552166 0.99884246050982572 0.010550025379880907 0.62629997003314997
+    0.33300000429153442 0.04515015166486102 0.99888336375901776 0.013910047092299205 0.75939002267019684
+  endnode
+  node dummy rhand
+    parent rhand_g
+  endnode
+  node trimesh rshould_g
+    parent rbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+  endnode
+  node trimesh lbicep_g
+    parent torso_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.97029115699730117 -0.20743026154406796 -0.12453014594305338 1.9459400272670109
+    0.33300000429153442 0.97128695447151059 -0.20070936349887708 -0.12773959244233296 1.9966400156858424
+  endnode
+  node trimesh lforearm_g
+    parent lbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.94992764994946965 -0.016589958719810369 -0.31202921839333048 2.3745698954355063
+    0.33300000429153442 0.94992764994946965 -0.016589958719810369 -0.31202921839333048 2.3745698954355063
+  endnode
+  node dummy lforearm
+    parent lforearm_g
+  endnode
+  node trimesh g_ashto_011a
+    parent lforearm
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+  endnode
+  node trimesh lhand_g
+    parent lforearm_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.048380021275342223 -0.99877050282635338 -0.010810005799753166 0.8019999553777698
+    0.33300000429153442 0.046940146938167608 -0.9988131064106599 -0.013000041065737166 0.91066000459008178
+  endnode
+  node dummy lhand
+    parent lhand_g
+  endnode
+  node trimesh lshould_g
+    parent lbicep_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+  endnode
+  node trimesh neck_g
+    parent torso_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 -1 0 0 0.16845999284585986
+    0.33300000429153442 -1 0 0 0.16845999284585986
+  endnode
+  node trimesh head_g
+    parent neck_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 -1 0 0 0.11358000306856728
+    0.33300000429153442 -1 0 0 0.23835000771192508
+  endnode
+  node dummy impact
+    parent torso_g
+  endnode
+  node trimesh pelvis_g
+    parent rootdummy
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 1 0 0 0.17555999836764005
+    0.33300000429153442 1 0 0 0.21468000273769045
+  endnode
+  node trimesh lthigh_g
+    parent pelvis_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.99143227701850845 0.097690235406803078 0.086710195433172599 1.4603698795353171
+    0.33300000429153442 0.99184685545768203 0.093359707303411074 0.086739727754525903 1.5055099497755762
+  endnode
+  node trimesh lshin_g
+    parent lthigh_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 -0.98481977898658413 0 -0.17357996116146446 2.5044300127779779
+    0.33300000429153442 -0.98481977861042336 0 -0.17357996329564263 2.5478999552840085
+  endnode
+  node trimesh lfoot_g
+    parent lshin_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.97942131254803189 -0.17701024350274788 0.096960126968709814 0.81050999795996814
+    0.33300000429153442 0.98083165777661507 -0.16894027748457416 0.097100163473662585 0.84486994437639507
+  endnode
+  node trimesh rthigh_g
+    parent pelvis_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.99118219937762631 -0.099100218385883315 -0.087960186179894165 1.4606199652335217
+    0.33300000429153442 0.9916078303835234 -0.094709791217792341 -0.087999807781402248 1.5057500532211292
+  endnode
+  node trimesh rshin_g
+    parent rthigh_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 -0.98437220975642259 -0 0.17610040505137328 2.5044300173238718
+    0.33300000429153442 -0.9843722095658245 -0 0.1761004061167846 2.5478999392892132
+  endnode
+  node trimesh rfoot_g
+    parent rshin_g
+    ambient 1 1 1
+    diffuse 1 1 1
+    specular 0 0 0
+    shininess 1
+    lightmapped 210
+
+  orientationkey 2
+    0 0.97742015715004638 0.18930002876487928 -0.093890018140345866 0.81251000821768915
+    0.33300000429153442 0.97903116006463964 0.18070020616735316 -0.094050109588251871 0.84678003220000442
+  endnode
+doneanim custom35lp a_ba_non_combat2

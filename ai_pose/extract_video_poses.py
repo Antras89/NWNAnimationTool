@@ -62,6 +62,9 @@ def run(video_path: str, sample_fps: float = 10.0, smooth_window: int = 3) -> di
         return {"error": "mediapipe not installed. Run: pip install mediapipe opencv-python"}
 
     model_path = os.environ.get("NWN_POSE_MODEL", os.path.join(os.path.dirname(__file__), "pose_landmarker_full.task"))
+    bundled_model = os.path.join(os.path.dirname(sys.executable), "pose_landmarker_full.task")
+    if "NWN_POSE_MODEL" not in os.environ and os.path.isfile(bundled_model):
+        model_path = bundled_model
     if not os.path.exists(model_path):
         import urllib.request
         url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"

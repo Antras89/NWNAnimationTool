@@ -1,0 +1,407 @@
+newanim sw_flowst_in an_a_ba
+        length 0.001
+        transtime 0
+        animroot rootdummy
+        node dummy an_a_ba
+            parent NULL
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy rootdummy
+            parent an_a_ba
+            positionkey 1
+      0 0.07355 -0.02411 1.1861501
+            endlist
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy torso_g
+            parent rootdummy
+
+  orientationkey 1
+    0 -0.98239200468574006 -0.146807009045297 0.11555799939730178 0.13231998649737278
+            endlist
+        endnode
+        node dummy neck_g
+            parent torso_g
+
+  orientationkey 1
+    0 -1 0 0 0.068149998238913309
+            endlist
+        endnode
+        node dummy head_g
+            parent neck_g
+
+  orientationkey 1
+    0 0.98976469702804604 0.0015100095370243162 -0.14270096141294311 0.16330999583587752
+            endlist
+        endnode
+        node dummy head
+            parent head_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy lbicep_g
+            parent torso_g
+
+  orientationkey 1
+    0 -0.59777801732749369 0.76326804248192692 0.24511902685393078 0.21243998322025837
+            endlist
+        endnode
+        node dummy lshoulder_g
+            parent lbicep_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy lforearm_g
+            parent lbicep_g
+
+  orientationkey 1
+    0 0.92182221195708758 -0.25647105069647202 0.29063105425468566 0.29836000332873991
+            endlist
+        endnode
+        node dummy lforearm
+            parent lforearm_g
+
+  orientationkey 1
+    0 0 1 0 0.069809990643069336
+            endlist
+        endnode
+        node dummy lhand_g
+            parent lforearm_g
+
+  orientationkey 1
+    0 -0.69739171402323685 -0.12416994863341169 -0.70585169906157197 0.48063002981957581
+            endlist
+        endnode
+        node dummy lhand
+            parent lhand_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy rbicep_g
+            parent torso_g
+
+  orientationkey 1
+    0 -0.053369704887333051 -0.91920409945616655 -0.39014804644290718 0.12478999223082636
+            endlist
+        endnode
+        node dummy rshoulder_g
+            parent rbicep_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy rforearm_g
+            parent rbicep_g
+
+  orientationkey 1
+    0 0.91562572351621352 0.39525789246588072 0.073489678723210314 0.14302999787395027
+            endlist
+        endnode
+        node dummy rhand_g
+            parent rforearm_g
+
+  orientationkey 1
+    0 -0.86899087158157906 -0.3939499531518143 0.2994299576187574 0.30746000395595235
+            endlist
+        endnode
+        node dummy rhand
+            parent rhand_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy cloak_g
+            parent torso_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy cl1_fg
+            parent cloak_g
+
+  orientationkey 1
+    0 -0.62420899303622568 0.74271803769796119 0.24234902411767847 0.22954996277757794
+            endlist
+        endnode
+        node dummy cr1_fg
+            parent cloak_g
+
+  orientationkey 1
+    0 -0.054700108434788716 -0.91010114143806309 -0.41076004003597644 0.12482999479993512
+            endlist
+        endnode
+        node dummy cloak_shl
+            parent cloak_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy cloak_shr
+            parent cloak_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy cl1_g
+            parent cloak_g
+
+  orientationkey 1
+    0 -0.75933797482280652 0.65048896617017293 -0.016429999478346214 0.15160001169184004
+            endlist
+        endnode
+        node dummy cl2_g
+            parent cl1_g
+
+  orientationkey 1
+    0 0.92482207590895793 -0.37768102754177552 -0.045400102934179641 0.26580000623937716
+            endlist
+        endnode
+        node dummy cl3_g
+            parent cl2_g
+
+  orientationkey 1
+    0 -0.9662151255630701 -0.22869902164515471 -0.118849016115783 0.060929999228004239
+            endlist
+        endnode
+        node dummy cl4_g
+            parent cl3_g
+
+  orientationkey 1
+    0 0.0079095623142236889 0.99159443031582328 0.12914303926513229 0.065370000613204221
+            endlist
+        endnode
+        node dummy cm1_g
+            parent cloak_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy cm2_g
+            parent cm1_g
+
+  orientationkey 1
+    0 0.99526148860199626 0.095608239635938591 0.017709709750741567 0.073100000341927943
+            endlist
+        endnode
+        node dummy cm3_g
+            parent cm2_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy cm4_g
+            parent cm3_g
+
+  orientationkey 1
+    0 -0.97144603717004518 -0.03144960154432206 -0.23516700327494619 0.057610002487861592
+            endlist
+        endnode
+        node dummy cr1_g
+            parent cloak_g
+
+  orientationkey 1
+    0 -0.94470554184598732 -0.32737189246419701 0.018949491546994691 0.071659992379233386
+            endlist
+        endnode
+        node dummy cr2_g
+            parent cr1_g
+
+  orientationkey 1
+    0 0.91251309800464042 0.40896204697408722 -0.0083600301876269913 0.14156001969595758
+            endlist
+        endnode
+        node dummy cr3_g
+            parent cr2_g
+
+  orientationkey 1
+    0 0.016559399467418842 0.99144688938595571 0.12945598408799372 0.060370002476231803
+            endlist
+        endnode
+        node dummy cr4_g
+            parent cr3_g
+
+  orientationkey 1
+    0 -0.016490894429504022 -0.99144660015365782 -0.12946694344375331 0.03630000101649053
+            endlist
+        endnode
+        node dummy impact
+            parent torso_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy wings
+            parent torso_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy pelvis_g
+            parent rootdummy
+
+  orientationkey 1
+    0 -0.072599290237585434 -0.37815595215519532 -0.92289079468082058 0.15025997387314308
+            endlist
+        endnode
+        node dummy lthigh_g
+            parent pelvis_g
+
+  orientationkey 1
+    0 0.71505778782416873 0.60390782383761454 0.35211887251285318 0.49414001312846917
+            endlist
+        endnode
+        node dummy lshin_g
+            parent lthigh_g
+
+  orientationkey 1
+    0 -0.98905405295763493 0.13769102052332743 -0.053040203575407265 0.23710998586260709
+            endlist
+        endnode
+        node dummy lfoot_g
+            parent lshin_g
+
+  orientationkey 1
+    0 -0.43993788937772937 -0.68096778461190854 0.58543789577598915 0.35806000921802505
+            endlist
+        endnode
+        node dummy rthigh_g
+            parent pelvis_g
+
+  orientationkey 1
+    0 -0.16417006587353924 -0.15944006811603942 -0.97346137784209519 0.29448999521024188
+            endlist
+        endnode
+        node dummy rshin_g
+            parent rthigh_g
+
+  orientationkey 1
+    0 -1 0 0 0.14030002846638284
+            endlist
+        endnode
+        node dummy rfoot_g
+            parent rshin_g
+
+  orientationkey 1
+    0 0.62037792346670761 0.50777890393851055 -0.59773892025711439 0.25960002451947617
+            endlist
+        endnode
+        node dummy tail
+            parent pelvis_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy belt_g
+            parent pelvis_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy belt_pelvis
+            parent pelvis_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy belt_g1
+            parent rootdummy
+
+  orientationkey 1
+    0 -0.072599290237585434 -0.37815595215519532 -0.92289079468082058 0.15025997387314308
+            endlist
+        endnode
+        node dummy fb1_g01
+            parent belt_g1
+
+  orientationkey 1
+    0 -0.99002849004839089 -0.13732994171278226 -0.031369985681647998 0.087269986746591588
+            endlist
+        endnode
+        node dummy fb2_g01
+            parent fb1_g01
+
+  orientationkey 1
+    0 0.20261798731556793 0.96459284467219153 0.16883896239730298 0.10328999405761885
+            endlist
+        endnode
+        node dummy fb4_g01
+            parent fb2_g01
+
+  orientationkey 1
+    0 -0.56570182246211953 -0.82242177324506371 -0.060032282610955993 0.049530001678857988
+            endlist
+        endnode
+        node dummy tf1_g
+            parent belt_g1
+
+  orientationkey 1
+    0 0.042459097731694262 0.55178792184546355 -0.83290294412090726 0.10449999985612496
+            endlist
+        endnode
+        node dummy tf1l_g
+            parent tf1_g
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy tf2_g
+            parent tf1_g
+
+  orientationkey 1
+    0 0 0 -1 0.16664999853375029
+            endlist
+        endnode
+        node dummy tf3_g01
+            parent tf2_g
+
+  orientationkey 1
+    0 0 0 -1 0.097889999408702494
+            endlist
+        endnode
+        node dummy tf1r_g
+            parent tf1_g
+
+  orientationkey 1
+    0 0.084929605747914347 -0.17856899110973057 -0.98025510836799856 0.44484003329733934
+            endlist
+        endnode
+        node dummy handconjure
+            parent an_a_ba
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+        node dummy headconjure
+            parent an_a_ba
+
+  orientationkey 1
+    0 0 0 0 0
+            endlist
+        endnode
+doneanim sw_flowst_in an_a_ba

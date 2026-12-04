@@ -1,2 +1,4 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+# Preserve bundled animation bytes recorded in content/manifest.json.
+content/poses/** -text

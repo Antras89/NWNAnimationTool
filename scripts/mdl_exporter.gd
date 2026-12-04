@@ -14,6 +14,7 @@ const SKELETON_TREE := {
 		"torso_g": {
 			"impact": {},
 			"lbicep_g": {
+				"lshoulder_g": {},
 				"lforearm_g": {
 					"lforearm": {},
 					"lhand_g": {
@@ -21,15 +22,16 @@ const SKELETON_TREE := {
 					},
 				},
 			},
-			"lshoulder_g": {},
+
 			"rbicep_g": {
+				"rshoulder_g": {},
 				"rforearm_g": {
 					"rhand_g": {
 						"rhand": {},
 					},
 				},
 			},
-			"rshoulder_g": {},
+
 			"neck_g": {
 				"head_g": {
 					"head": {},
@@ -95,6 +97,10 @@ static func export_animation(rig_root: Node3D, anim_name: String, length: float,
 	_emit_subtree(rig_root, "rootdummy", SKELETON_TREE["rootdummy"], PARENT_ANIM, lines, true, keyframes)
 
 	lines.append("doneanim %s %s" % [anim_name, PARENT_ANIM])
+	for key in keyframes:
+		var pins: Dictionary = key.get("foot_pins",{})
+		if pins.get("left_leg",false) or pins.get("right_leg",false):
+			lines.append("# nwn_tool_foot_pins %.9f %d %d" % [key.time,int(pins.get("left_leg",false)),int(pins.get("right_leg",false))])
 	return "\n".join(lines)
 
 static func _emit_subtree(rig_root: Node3D, node_name: String, children: Dictionary, parent_name: String, lines: PackedStringArray, is_root_dummy: bool, keyframes: Array) -> void:
@@ -107,13 +113,13 @@ static func _emit_subtree(rig_root: Node3D, node_name: String, children: Diction
 	lines.append("    node %s %s" % [node_type, node_name])
 	lines.append("        parent %s" % parent_name)
 
-	if is_root_dummy or node_name in ["rhand", "lhand", "lforearm"]:
-		lines.append("        positionkey")
-		for kf in keyframes:
-			var transform: Transform3D = kf["transforms"].get(node_name, Transform3D.IDENTITY)
-			var pos := _to_nwn_space(transform.origin)
-			lines.append("            %s %s %s %s" % [_fmt(kf["time"]), _fmt(pos.x), _fmt(pos.y), _fmt(pos.z)])
-		lines.append("        endlist")
+	# Full-pose export preserves translations for every animated body node.
+	lines.append("        positionkey")
+	for kf in keyframes:
+		var transform: Transform3D = kf["transforms"].get(node_name, Transform3D.IDENTITY)
+		var pos := _to_nwn_space(transform.origin)
+		lines.append("            %s %s %s %s" % [_fmt(kf["time"]), _fmt(pos.x), _fmt(pos.y), _fmt(pos.z)])
+	lines.append("        endlist")
 
 	lines.append("        orientationkey")
 	for kf in keyframes:
@@ -132,10 +138,12 @@ static func _emit_subtree(rig_root: Node3D, node_name: String, children: Diction
 ## Returns Vector4(axis.x, axis.y, axis.z, angle_radians).
 static func _basis_to_axis_angle(basis: Basis) -> Vector4:
 	var quat := basis.get_rotation_quaternion().normalized()
-	var angle := quat.get_angle()
-	if angle < 0.0001:
+	var vector := Vector3(quat.x, quat.y, quat.z)
+	var magnitude := vector.length()
+	var angle := 2.0 * atan2(magnitude, quat.w)
+	if magnitude < 0.000000001:
 		return Vector4(0.0, 0.0, 0.0, 0.0)
-	var axis := quat.get_axis()
+	var axis := vector / magnitude
 	return Vector4(axis.x, axis.y, axis.z, angle)
 
 ## Godot/glTF is Y-up; NWN's Aurora engine is Z-up. This is the rotation
@@ -149,7 +157,7 @@ static func _from_nwn_space(v: Vector3) -> Vector3:
 	return Vector3(v.x, v.z, -v.y)
 
 static func _fmt(value: float) -> String:
-	return "%.6f" % value
+	return "%.9f" % value
 
 static func _find_descendant(node: Node, target_name: String) -> Node3D:
 	if node.name == target_name and node is Node3D:

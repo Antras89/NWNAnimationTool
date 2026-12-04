@@ -1,0 +1,226 @@
+[
+  {
+    "file": "a_ba__pause1.txt",
+    "animation": "pause1",
+    "source": "a_ba.mdl",
+    "sha256": "4043979e2a1365856071fdf7be1625137bbbe373d3cb3fee59778967708e1f27",
+    "length": 2.0
+  },
+  {
+    "file": "a_ba__pause2.txt",
+    "animation": "pause2",
+    "source": "a_ba.mdl",
+    "sha256": "ab1e9d9c1beebfce80ce585eb92859ef97f1f2e2bdd6729b29516fc5bf225ba1",
+    "length": 2.0
+  },
+  {
+    "file": "a_ba__drwright.txt",
+    "animation": "drwright",
+    "source": "a_ba.mdl",
+    "sha256": "97df62e7aaec74117a38b92540ac882c142f3ac12c714ddc63a663a104f9f938",
+    "length": 0.666667
+  },
+  {
+    "file": "a_ba__2hreadyr.txt",
+    "animation": "2hreadyr",
+    "source": "a_ba.mdl",
+    "sha256": "85ba39cb960bd59053281d59ee1a1ce25b69473fe4a44d8897e5ff6f89a682be",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hreadyl.txt",
+    "animation": "2hreadyl",
+    "source": "a_ba.mdl",
+    "sha256": "25b06d4bd4a679c40ad9b7795322b6d5282f3c1c2c281908ee93be38136879b2",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hslashl.txt",
+    "animation": "2hslashl",
+    "source": "a_ba.mdl",
+    "sha256": "478ebfd4b41fd956b9662d423e5e1bb3372fee871f9a5a2dbc70a3dbc9927dbc",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hslashr.txt",
+    "animation": "2hslashr",
+    "source": "a_ba.mdl",
+    "sha256": "12d889c336a9d36ca040f7d42ccb8c11b70b1a76af05d30760a63fad738908e1",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hstab.txt",
+    "animation": "2hstab",
+    "source": "a_ba.mdl",
+    "sha256": "ffccca6a751eef8e62c05d55641e37d3d7088b1e1380897a4a684a4dba20b602",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hcloseh.txt",
+    "animation": "2hcloseh",
+    "source": "a_ba.mdl",
+    "sha256": "a255e70ab1890e803dc3ae0aad6fd07635034648ebdf7e7635fe29baee85adc4",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hclosel.txt",
+    "animation": "2hclosel",
+    "source": "a_ba.mdl",
+    "sha256": "18363365d1eda7c4d11494a67f7eafed9fc9ffb495b496c8667ee9e43df0fefb",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hreach.txt",
+    "animation": "2hreach",
+    "source": "a_ba.mdl",
+    "sha256": "4f1d80d5ace80d39bd131bcb43d92c91bc1ecf0111cbb2f7116d865b1adb0b36",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hparryl.txt",
+    "animation": "2hparryl",
+    "source": "a_ba.mdl",
+    "sha256": "5c051ba1ee28349998719ce56122002424b915616eca4933022f2c1ef9817e76",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hparryr.txt",
+    "animation": "2hparryr",
+    "source": "a_ba.mdl",
+    "sha256": "e2ed4b149d813e21f67cf0d6ed4c604aa269235c0336544972d6dca89ebb172b",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__plreadyr.txt",
+    "animation": "plreadyr",
+    "source": "a_ba.mdl",
+    "sha256": "fe9a9a8a283f7002d36a223475918ab7e79d4b37bc554c274c7cf91a5bf9f87e",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__plreadyl.txt",
+    "animation": "plreadyl",
+    "source": "a_ba.mdl",
+    "sha256": "e8374de08a05549163967f180b5900ad11bdb2c9e6b1ff6957bdea948f08ed36",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__1hreadyr.txt",
+    "animation": "1hreadyr",
+    "source": "a_ba.mdl",
+    "sha256": "b1ca0a5ee5b39386b2c8e2966c6c3bb29fbb0f7f0864b603b5300dc7d4743bb1",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__1hreadyl.txt",
+    "animation": "1hreadyl",
+    "source": "a_ba.mdl",
+    "sha256": "86e1ce480a498925429dcb52aa6693ad7b4db73a4b6032afcff2f90ea39fad06",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2wreadyr.txt",
+    "animation": "2wreadyr",
+    "source": "a_ba.mdl",
+    "sha256": "1bc9783618a8534037041471497c908ef3163c4acfc84d7beaba428d23eedeed",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2wreadyl.txt",
+    "animation": "2wreadyl",
+    "source": "a_ba.mdl",
+    "sha256": "786a2b144bfb9b79798453164f1d3e1719e32b56246e0f7bdfb551978231fcda",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__nwreadyl.txt",
+    "animation": "nwreadyl",
+    "source": "a_ba.mdl",
+    "sha256": "f1591e1863535eb83bdd5c58824e498a943b073185afb44142057a76929044e0",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__nwreadyr.txt",
+    "animation": "nwreadyr",
+    "source": "a_ba.mdl",
+    "sha256": "b64908bad6f7d3d9ed3c3620c89f564aea6f7499efff85765e32d2dfa217200d",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba__2hslasho.txt",
+    "animation": "2hslasho",
+    "source": "a_ba.mdl",
+    "sha256": "0c96710ff37628d48dc4c9478addc466ed34c70336cd3b342a0cd7324a8c81a9",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_med_weap__1hreadyr.txt",
+    "animation": "1hreadyr",
+    "source": "a_ba_med_weap.mdl",
+    "sha256": "4314842d83469974256dead2eeaf1d1b01daf5144642bf9745f06b5b1bc1e9d6",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_med_weap__1hreadyl.txt",
+    "animation": "1hreadyl",
+    "source": "a_ba_med_weap.mdl",
+    "sha256": "b890f55157b3020db39ba7d747b54b0a863b17a840de116c102f701ee3022a89",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_med_weap__2wreadyr.txt",
+    "animation": "2wreadyr",
+    "source": "a_ba_med_weap.mdl",
+    "sha256": "c47941bddeb227afc07a43f17fd1f02a59958f4b396150606086924ab3a2d54e",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_med_weap__2wreadyl.txt",
+    "animation": "2wreadyl",
+    "source": "a_ba_med_weap.mdl",
+    "sha256": "f70f236fe0c12f41359b8738b95dd960a58757aa6481e00184dc95e0321a9b3a",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_med_weap__nwreadyl.txt",
+    "animation": "nwreadyl",
+    "source": "a_ba_med_weap.mdl",
+    "sha256": "9d03ad80d31f59a44d20942527b200f77439ae7acb0ee0d6fd057c368ff01748",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_med_weap__nwreadyr.txt",
+    "animation": "nwreadyr",
+    "source": "a_ba_med_weap.mdl",
+    "sha256": "01820327185435612b0a12b6598195e5c61c181c966d7cdf97b020ee662b7b59",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_med_weap__2hslasho.txt",
+    "animation": "2hslasho",
+    "source": "a_ba_med_weap.mdl",
+    "sha256": "12ebe7e58617a4bc6303b66ee8b2f2edc63661c2a432c79c72a37e2b8c4beb1e",
+    "length": 1.0
+  },
+  {
+    "file": "a_ba_non_combat__pause1.txt",
+    "animation": "pause1",
+    "source": "a_ba_non_combat.mdl",
+    "sha256": "64169fa60c596d9fd7bbd6211b48bd1540a5307d1b499276a8dc3737248999c9",
+    "length": 2.0
+  },
+  {
+    "file": "a_ba_non_combat__pause2.txt",
+    "animation": "pause2",
+    "source": "a_ba_non_combat.mdl",
+    "sha256": "4ae8fbcc2a1e0ffdcc46034822792d22044dce97bdb05c1caca1090a4778f139",
+    "length": 2.0
+  },
+  {
+    "file": "a_ba_non_combat__drwright.txt",
+    "animation": "drwright",
+    "source": "a_ba_non_combat.mdl",
+    "sha256": "87b07664ac301c6ca72275a7fb90ed06acca95b9ab832b10875648d931de22ce",
+    "length": 0.666667
+  }
+]

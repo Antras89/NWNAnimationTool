@@ -8,7 +8,11 @@ const BACKEND_FILES := ["bridge.py", "vendor/CompileModels.py", "vendor/RobePose
 static func path_value(key: String) -> String:
 	var config := ConfigFile.new()
 	config.load(FILE)
-	return str(config.get_value("paths", key, DEFAULTS.get(key, "")))
+	var value := str(config.get_value("paths", key, DEFAULTS.get(key, "")))
+	if value.is_empty() and key in ["python","pose_python"]:
+		var bundled := OS.get_executable_path().get_base_dir().path_join("runtime/python.exe")
+		if FileAccess.file_exists(bundled): return bundled
+	return value
 
 static func save_path(key: String, value: String) -> void:
 	var config := ConfigFile.new()

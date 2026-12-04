@@ -8,6 +8,7 @@ var autosave_path := "user://workshop-recovery.nwap"
 var pins: Dictionary = {}
 var detach_right_hand := false
 var right_weapon_transform := Transform3D.IDENTITY
+var free_weapons := {}
 var grip := false
 var grip_offset := Transform3D.IDENTITY
 var controls: Dictionary = {}
@@ -25,6 +26,7 @@ var library: Array = []
 var library_memory_slot: int = -1
 var custom_pose_folders: Array[String] = []
 var library_config_path := "user://pose-library.cfg"
+var remove_folder_button: Button
 var pose_folder_dialog: FileDialog
 var library_status: Label
 var thumb_world: Dictionary
@@ -32,6 +34,7 @@ var thumb_busy := false
 var thumb_generation := 0
 var comparison: Window
 var views: Array = []
+var compare_weapon_index := 0
 var reference: Dictionary = {}
 var normalize_time := true
 var key_list: ItemList
@@ -125,7 +128,7 @@ func _build_panel() -> void:
 	box.add_child(row)
 	for title in ["Guard", "Preparation", "Strike", "Return"]:
 		_button(row, title, func(): key_name.text = title; _edit_key())
-	_label(box, "Timeline: drag a dot to move one key; Shift+drag moves following keys.")
+	_label(box, "Timeline: drag a dot to move one key; Alt+Shift+drag moves following keys.")
 	_label(box, "Changing Duration scales all key times. Project files retain key names.")
 	panel.about_to_popup.connect(refresh_keys)
 
@@ -139,15 +142,40 @@ func _quick_toggle(parent: Node, text: String, tip: String, action: Callable) ->
 	return b
 
 func _build_quick_toolbar() -> void:
-	var bar := HFlowContainer.new()
+	var scroll := ScrollContainer.new()
+	scroll.name = "RightPoseTools"
+	app.side_panel.add_child(scroll)
+	scroll.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	scroll.z_index = 5
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	var place_tools := func():
+		if not is_instance_valid(scroll): return
+		var viewport_size: Vector2 = app.get_viewport().get_visible_rect().size
+		var width := minf(136.0, maxf(78.0, viewport_size.x - 16.0))
+		var toolbar: Control = app.side_panel.viewport_toolbar
+		var top := toolbar.get_global_rect().end.y + 10.0
+		var cameras := app.side_panel.get_node_or_null("CameraToolbar") as Control
+		if cameras != null: top = maxf(top,cameras.get_global_rect().end.y+10.0)
+		var bottom_gap := minf(70.0, viewport_size.y * 0.2)
+		scroll.global_position = Vector2(maxf(0.0, viewport_size.x-width-8.0), top)
+		scroll.size = Vector2(width, maxf(32.0, viewport_size.y-top-bottom_gap))
+		scroll.show()
+	var queue_layout := func(): place_tools.call_deferred()
+	app.get_viewport().size_changed.connect(queue_layout)
+	app.side_panel.resized.connect(queue_layout)
+	app.side_panel.viewport_toolbar.resized.connect(queue_layout)
+	var connect_cameras := func():
+		var cameras: Node = app.side_panel.get_node_or_null("CameraToolbar")
+		if cameras != null: cameras.resized.connect(queue_layout)
+	connect_cameras.call_deferred()
+	place_tools.call_deferred()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	var bar := VBoxContainer.new()
 	bar.name = "PoseToolsToolbar"
-	app.side_panel.add_child(bar)
-	bar.anchor_right = 1.0
-	bar.offset_left = 200.0
-	bar.offset_right = -8.0
-	bar.offset_top = 60.0
-	bar.offset_bottom = 90.0
-	bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	scroll.add_child(bar)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_theme_constant_override("separation", 5)
 	bar.mouse_filter = Control.MOUSE_FILTER_PASS
 	var hilt := _quick_toggle(bar, "Hilt", "Show lightsaber hilt (preview only)", app.side_panel._on_hilt_toggled)
 	hilt.set_pressed_no_signal(app.side_panel._show_hilt)
@@ -155,6 +183,8 @@ func _build_quick_toolbar() -> void:
 	_quick_toggle(bar, "Trail", "Show blade-tip trail (preview only)", func(v): trail_enabled = v; clear_trail())
 	_button(bar, "Clear trail", clear_trail)
 	controls.detach_right_hand = _quick_toggle(bar, "Free R hand", "Detach right hand from weapon. Set a key after editing; playback uses saved keys.", _set_detach_right_hand)
+	controls.free_right_weapon = _quick_toggle(bar, "Free R weapon", "Keep right weapon fixed in world position and rotation while editing. Set saves its attachment transform.", _set_free_weapon.bind("rhand"))
+	controls.free_left_weapon = _quick_toggle(bar, "Free L weapon", "Keep left weapon fixed in world position and rotation while editing. Set saves its attachment transform.", _set_free_weapon.bind("lhand"))
 	_button(bar, "T-pose", app._set_t_pose).tooltip_text = "Set T-pose without replacing animation keys. Ctrl+Z to undo."
 	controls.grip = _quick_toggle(bar, "L grip", "Keep left hand on right-hand grip while editing. Set a key after editing.", _set_grip)
 	controls.left_leg = _quick_toggle(bar, "Pin L foot", "Pin left foot while editing. Set a key after editing.", func(v): _pin("left_leg", v))
@@ -202,6 +232,7 @@ func _project_file(path: String) -> void:
 	else: _load_project(path)
 
 func _write_project(path: String) -> bool:
+	app._save_current_foot_pin_flags()
 	var temp := path + ".tmp"
 	var f := FileAccess.open(temp, FileAccess.WRITE)
 	if f == null:
@@ -237,6 +268,18 @@ func _set_detach_right_hand(enabled: bool) -> void:
 		var weapon: Node3D = app.rig_controller.find_node("rhand")
 		right_weapon_transform = weapon.global_transform
 
+func _set_free_weapon(enabled: bool, mount_name: String) -> void:
+	if not enabled:
+		free_weapons.erase(mount_name)
+		return
+	var mount: Node3D = app.rig_controller.find_node(mount_name)
+	if mount != null: free_weapons[mount_name] = mount.global_transform
+
+func _apply_free_weapons() -> void:
+	for mount_name in free_weapons:
+		var mount: Node3D = app.rig_controller.find_node(mount_name)
+		if mount != null: mount.global_transform = free_weapons[mount_name]
+
 func _set_grip(enabled: bool) -> void:
 	grip = enabled
 	if enabled:
@@ -250,8 +293,20 @@ func _pin(id: String, enabled: bool) -> void:
 	if chain.size() == 3:
 		pins[id] = {"transform": chain[2].global_transform, "pole": app._limb_targets[id].pole}
 
+func capture_foot_pins() -> Dictionary:
+	return {"left_leg": pins.has("left_leg"), "right_leg": pins.has("right_leg")}
+
+func restore_foot_pins(flags: Dictionary) -> void:
+	for id in ["left_leg", "right_leg"]:
+		var enabled := bool(flags.get(id,false))
+		_pin(id,enabled)
+		controls[id].set_pressed_no_signal(enabled)
+
 func release_constraints() -> void:
+	var extra := app.get_node_or_null("TwoHandAndMirror")
+	if extra != null: extra.stop_lock()
 	detach_right_hand = false
+	free_weapons.clear()
 	grip = false
 	pins.clear()
 	for c in controls.values(): c.set_pressed_no_signal(false)
@@ -268,6 +323,7 @@ func apply_constraints() -> void:
 		chain[2].global_basis = p.transform.basis
 		app._limb_targets[id].target = p.transform.origin
 		app._limb_targets[id].end_basis = p.transform.basis
+	_apply_free_weapons()
 	if grip:
 		var right: Node3D = app.rig_controller.find_node("rhand")
 		var target: Transform3D = right.global_transform * grip_offset
@@ -277,6 +333,8 @@ func apply_constraints() -> void:
 		chain[2].global_basis = target.basis
 		app._limb_targets.left_arm.target = target.origin
 		app._limb_targets.left_arm.end_basis = target.basis
+	# A grip solve may move a weapon parent; world locks remain authoritative.
+	_apply_free_weapons()
 
 func _process(delta: float) -> void:
 	if not app._playing: apply_constraints()
@@ -378,9 +436,17 @@ func _build_library() -> void:
 		for path in config.get_value("library","folders",[]):
 			custom_pose_folders.append(str(path))
 			folder.add_item(str(path))
+	for relative in BundledContent.pose_folders():
+		var bundled := BundledContent.path("poses/" + relative)
+		if DirAccess.dir_exists_absolute(bundled) and bundled not in custom_pose_folders:
+			custom_pose_folders.append(bundled)
+			folder.add_item(relative)
 	var folders_row := HBoxContainer.new()
 	box.add_child(folders_row)
 	_button(folders_row,"Add folder...",_choose_pose_folder)
+	remove_folder_button = _button(folders_row,"Remove folder",_remove_pose_folder)
+	remove_folder_button.tooltip_text = "Remove the selected custom folder from this library. Files on disk are kept."
+	remove_folder_button.disabled = folder.selected < 5
 	_button(folders_row,"Refresh",_refresh_library)
 	library_status = Label.new()
 	library_status.custom_minimum_size.x = 720
@@ -416,18 +482,20 @@ func _build_library() -> void:
 
 func _library_path() -> String:
 	if folder.selected >= 5: return custom_pose_folders[folder.selected - 5]
-	if folder.selected == 3: return WorkshopSettings.path_value("references")
+	if folder.selected == 3: return "res://references"
 	if folder.selected == 4:
 		DirAccess.make_dir_recursive_absolute("user://poses")
 		return "user://poses"
-	return WorkshopSettings.path_value("pose_root").path_join(folder.get_item_text(folder.selected))
+	var configured := WorkshopSettings.path_value("pose_root")
+	return configured.path_join(folder.get_item_text(folder.selected)) if not configured.is_empty() else BundledContent.path("poses/Jyn animacje/" + folder.get_item_text(folder.selected))
 
 func _refresh_library() -> void:
+	remove_folder_button.disabled = folder.selected < 5
 	thumb_generation += 1
 	entries.clear()
 	library.clear()
 	var path := _library_path()
-	var files := _pose_files(path, folder.selected >= 5)
+	var files := _pose_files(path, false)
 	files.sort()
 	for file in files:
 		if file.get_extension().to_lower() not in ["txt", "mdl"]: continue
@@ -490,6 +558,7 @@ func _make_view(parent: Node, size: Vector2i) -> Dictionary:
 		blade.bottom_radius = .01
 		blade.height = .6
 		var w := _mesh(hand,blade,Vector3(0,-.06,-.3),Color.CYAN)
+		w.name = "CompareWeapon"
 		w.rotation.x = -PI / 2
 		if app.side_panel._show_hilt: app.side_panel._attach_hilt(w, false)
 		app.side_panel.align_weapon_grip(w, hand, false)
@@ -574,6 +643,14 @@ func _compare_selected() -> void:
 	_button(row,"Restart",func(): app._play_time = 0; app._on_timeline_scrubbed(0); app.side_panel.timeline.set_current_time(0))
 	var normalized := _check(row,"Match animation phase",func(v): normalize_time = v)
 	normalized.button_pressed = normalize_time
+	var weapon_picker := OptionButton.new()
+	weapon_picker.tooltip_text = "Weapon model used by both comparison mannequins"
+	for label in ["Current weapon", "Saber", "Saberstaff", "Training Staff", "Training Shoto Staff"]:
+		weapon_picker.add_item(label)
+	weapon_picker.select(compare_weapon_index)
+	row.add_child(weapon_picker)
+	weapon_picker.item_selected.connect(_set_compare_weapon)
+
 	_label(box,"Left: current animation     Right: reference     Camera follows the main viewport")
 	row = HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -588,9 +665,35 @@ func _compare_selected() -> void:
 	var parsed: Variant = MdlImporter.parse(FileAccess.get_file_as_string(path), views[1].rig)
 	if parsed == null: comparison.hide(); return
 	reference = parsed
+	_set_compare_weapon(compare_weapon_index)
 	browser.hide()
 	comparison.popup_centered()
 	_update_comparison()
+
+func _set_compare_weapon(index: int) -> void:
+	compare_weapon_index = index
+	var builder = preload("res://scripts/game_staff_preview.gd")
+	for view in views:
+		var hand := _find(view.rig, "rhand")
+		if hand == null: continue
+		var weapon: Node3D
+		if index == 0:
+			var current: Node3D = app.side_panel._weapon_meshes.get("rhand")
+			if is_instance_valid(current): weapon = current.duplicate() as Node3D
+		elif index < 3:
+			weapon = builder.build(index == 2)
+		else:
+			var id := "wdblsbr_b_071" if index == 3 else "wdblsbr_b_072"
+			weapon = builder.build_file("user://" + id + "/" + id + ".json")
+		if weapon == null:
+			app.side_panel.set_status("Comparison weapon unavailable: local model data is required.")
+			continue
+		var old := hand.get_node_or_null("CompareWeapon")
+		if old != null:
+			hand.remove_child(old)
+			old.queue_free()
+		weapon.name = "CompareWeapon"
+		hand.add_child(weapon)
 
 func _sample(keys: Array, t: float) -> Dictionary:
 	if keys.is_empty(): return {}
@@ -626,6 +729,25 @@ func _update_comparison() -> void:
 func _choose_pose_folder() -> void:
 	pose_folder_dialog.popup_centered_ratio(.75)
 
+func _remove_pose_folder() -> void:
+	var index := folder.selected - 5
+	if index < 0 or index >= custom_pose_folders.size(): return
+	var removed := custom_pose_folders[index]
+	var remaining := custom_pose_folders.duplicate()
+	remaining.remove_at(index)
+	var config := ConfigFile.new()
+	config.load(library_config_path)
+	config.set_value("library","folders",remaining)
+	if config.save(library_config_path) != OK:
+		library_status.text = "Could not save folder list. Folder was not removed."
+		return
+	custom_pose_folders.remove_at(index)
+	folder.remove_item(index + 5)
+	folder.select(mini(index + 5, folder.item_count - 1) if not custom_pose_folders.is_empty() else 4)
+	search.text = ""
+	_refresh_library()
+	app.side_panel.set_status("Folder removed from library; files kept: " + removed)
+
 func _add_pose_folder(path: String) -> void:
 	path = path.simplify_path()
 	if not DirAccess.dir_exists_absolute(path):
@@ -647,11 +769,12 @@ func _add_pose_folder(path: String) -> void:
 
 func _pose_files(path: String, recursive: bool, depth: int = 0) -> PackedStringArray:
 	var files := PackedStringArray()
-	if not DirAccess.dir_exists_absolute(path): return files
-	for name in DirAccess.get_files_at(path):
+	var directory := DirAccess.open(path)
+	if directory == null: return files
+	for name in directory.get_files():
 		if name.get_extension().to_lower() in ["txt","mdl"]: files.append(name)
 	if recursive and depth < 8:
-		for name in DirAccess.get_directories_at(path):
+		for name in directory.get_directories():
 			if name.begins_with("."): continue
 			for child in _pose_files(path.path_join(name),true,depth+1): files.append(name.path_join(child))
 	return files

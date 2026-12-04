@@ -38,7 +38,7 @@ static func _find_python() -> String:
 	var config := ConfigFile.new()
 	config.load("user://workshop-settings.cfg")
 	var configured := str(config.get_value("paths", "pose_python", config.get_value("paths", "python", "")))
-	var candidates := [configured, str(config.get_value("paths", "python", "")),
+	var candidates := [configured, str(config.get_value("paths", "python", "")), WorkshopSettings.path_value("pose_python"),
 		"python",
 		"python3",
 		"py",

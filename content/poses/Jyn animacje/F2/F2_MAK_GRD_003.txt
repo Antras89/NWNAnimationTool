@@ -1,0 +1,180 @@
+newanim F2_MAK_GRD_003 a_ba_non_combat
+  length 1.000000
+  transtime 0.25
+  animroot rootdummy
+    node dummy a_ba_non_combat
+        parent NULL
+    endnode
+    node trimesh rootdummy
+        parent a_ba_non_combat
+        positionkey 2
+            0.000000 -0.025911 0.020010 1.158715
+            1.000000 -0.025911 0.020010 1.158715
+        endlist
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh torso_g
+        parent rootdummy
+        orientationkey 2
+            0.000000 -0.025497 -0.004931 0.999663 1.212775
+            1.000000 -0.025497 -0.004931 0.999663 1.212775
+        endlist
+    endnode
+    node dummy impact
+        parent torso_g
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh lbicep_g
+        parent torso_g
+        orientationkey 2
+            0.000000 -0.159970 0.598592 0.784924 0.315822
+            1.000000 -0.159970 0.598592 0.784924 0.315822
+        endlist
+    endnode
+    node trimesh lforearm_g
+        parent lbicep_g
+        orientationkey 2
+            0.000000 -0.185234 -0.947804 -0.259529 2.049880
+            1.000000 -0.185234 -0.947804 -0.259529 2.049880
+        endlist
+    endnode
+    node dummy lforearm
+        parent lforearm_g
+        orientationkey 2
+            0.000000 0.000000 0.999995 0.000000 0.069809
+            1.000000 0.000000 0.999995 0.000000 0.069809
+        endlist
+    endnode
+    node trimesh lhand_g
+        parent lforearm_g
+        orientationkey 2
+            0.000000 -0.360770 0.378225 -0.852520 1.318093
+            1.000000 -0.360770 0.378224 -0.852521 1.318093
+        endlist
+    endnode
+    node dummy lhand
+        parent lhand_g
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh lshoulder_g
+        parent torso_g
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh rbicep_g
+        parent torso_g
+        orientationkey 2
+            0.000000 0.494868 -0.868742 0.019867 0.817629
+            1.000000 0.494868 -0.868742 0.019867 0.817629
+        endlist
+    endnode
+    node trimesh rforearm_g
+        parent rbicep_g
+        orientationkey 2
+            0.000000 0.443239 -0.348573 -0.825855 0.227024
+            1.000000 0.443239 -0.348573 -0.825855 0.227024
+        endlist
+    endnode
+    node trimesh rhand_g
+        parent rforearm_g
+        orientationkey 2
+            0.000000 -0.114661 0.280753 -0.952906 0.984413
+            1.000000 -0.114661 0.280753 -0.952906 0.984413
+        endlist
+    endnode
+    node dummy rhand
+        parent rhand_g
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh rshoulder_g
+        parent torso_g
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh neck_g
+        parent torso_g
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh head_g
+        parent neck_g
+        orientationkey 2
+            0.000000 0.001003 0.002248 -0.999997 0.995530
+            1.000000 0.001003 0.002248 -0.999997 0.995530
+        endlist
+    endnode
+    node dummy head
+        parent head_g
+        orientationkey 2
+            0.000000 0.000000 -0.000000 1.000000 0.000000
+            1.000000 0.000000 -0.000000 1.000000 0.000000
+        endlist
+    endnode
+    node trimesh pelvis_g
+        parent rootdummy
+        orientationkey 2
+            0.000000 0.014654 -0.026189 0.999550 1.020666
+            1.000000 0.014654 -0.026189 0.999550 1.020666
+        endlist
+    endnode
+    node trimesh lthigh_g
+        parent pelvis_g
+        orientationkey 2
+            0.000000 0.035288 0.998534 0.041099 0.224265
+            1.000000 0.035288 0.998534 0.041099 0.224265
+        endlist
+    endnode
+    node trimesh lshin_g
+        parent lthigh_g
+        orientationkey 2
+            0.000000 -0.991404 0.099947 0.084437 0.339897
+            1.000000 -0.991404 0.099947 0.084437 0.339897
+        endlist
+    endnode
+    node trimesh lfoot_g
+        parent lshin_g
+        orientationkey 2
+            0.000000 0.803874 -0.533052 -0.263900 0.410512
+            1.000000 0.803874 -0.533052 -0.263900 0.410512
+        endlist
+    endnode
+    node trimesh rthigh_g
+        parent pelvis_g
+        orientationkey 2
+            0.000000 0.646766 -0.762105 0.029845 0.511742
+            1.000000 0.646766 -0.762105 0.029845 0.511742
+        endlist
+    endnode
+    node trimesh rshin_g
+        parent rthigh_g
+        orientationkey 2
+            0.000000 -0.587236 0.802022 0.109189 0.306462
+            1.000000 -0.587236 0.802022 0.109189 0.306462
+        endlist
+    endnode
+    node trimesh rfoot_g
+        parent rshin_g
+        orientationkey 2
+            0.000000 -0.221637 0.112189 -0.968654 0.957793
+            1.000000 -0.221637 0.112189 -0.968654 0.957793
+        endlist
+    endnode
+doneanim F2_MAK_GRD_003 a_ba_non_combat

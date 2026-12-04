@@ -17,6 +17,7 @@ const TUBE_SEGMENTS := 32
 const PICK_TOLERANCE := 0.03
 
 var target: Node3D = null
+var pivot_offset := Vector3.ZERO
 var camera: Camera3D = null
 
 # All ring meshes live under this node instead of directly under self. self's
@@ -63,11 +64,15 @@ func _make_ring(color: Color, _normal: Vector3, rotation_deg: Vector3, priority:
 	mi.rotation_degrees = rotation_deg
 	_visual_root.add_child(mi)
 
+func pivot_world_position() -> Vector3:
+	return target.to_global(pivot_offset) if is_instance_valid(target) else global_position
+
 func attach_to(node: Node3D) -> void:
+	pivot_offset = Vector3.ZERO
 	target = node
 	visible = target != null
 	if target != null:
-		global_position = target.global_position
+		global_position = pivot_world_position()
 		global_basis = target.global_basis
 		_visual_root.basis = Basis()
 
@@ -79,7 +84,7 @@ func detach() -> void:
 func _process(_delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
-	global_position = target.global_position
+	global_position = pivot_world_position()
 	# While actively dragging a ring, freeze the gizmo's own orientation:
 	# it doubles as the reference frame for measuring the drag angle, so
 	# letting it rotate live with the target would chase its own tail
