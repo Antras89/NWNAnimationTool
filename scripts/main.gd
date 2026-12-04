@@ -353,11 +353,18 @@ func _on_gender_selected(model_path: String) -> void:
 		return
 	var new_rig: Node3D = new_scene.instantiate()
 	new_rig.name = "Rig"
+	var current_pose := MdlExporter.capture_pose($Rig)
+	var display_state := {}
+	for button in [side_panel.right_hand_weapon_button, side_panel.left_hand_weapon_button, side_panel.left_shield_button, side_panel.pole_vectors_button, side_panel.overlay_button, side_panel.cloak_button, side_panel.play_button]:
+		display_state[button] = button.button_pressed
 
 	# Drop anything that points at the OLD $Rig's nodes before freeing it --
 	# including weapon previews, which are parented under the old rig's
 	# rhand/lhand dummies and would otherwise be left as dangling refs.
 	side_panel.reset_display_toggles()
+	_zero_basis_overrides.clear()
+	var grip_helper := get_node_or_null("TwoHandAndMirror")
+	if grip_helper != null: grip_helper.stop_lock()
 	rig_controller.deselect()
 	_clear_handles()
 	gizmo.detach()
@@ -383,15 +390,13 @@ func _on_gender_selected(model_path: String) -> void:
 	side_panel.apply_initial_cloak_state()
 	_refresh_all_pole_handles()
 
-	# Existing keyframes/timeline pose are keyed by NODE NAME, not by Node3D
-	# reference, so they apply cleanly to the new rig as-is -- just need to
-	# actually re-apply the current frame against the new nodes.
-	if not _keyframes.is_empty():
-		_apply_pose_at_time(side_panel.timeline.current_time)
-	else:
-		_apply_nwn_idle()
-
+	# Preserve the visible pose, including edits not yet stored in a key.
+	# Re-evaluating the timeline here silently discards those edits.
 	_current_model_path = model_path
+	_apply_transforms(current_pose)
+	for button in display_state:
+		button.button_pressed = display_state[button]
+	side_panel.apply_initial_cloak_state()
 	side_panel.set_active_gender(model_path)
 	side_panel.set_status("Model switched to %s" % model_path.get_file())
 

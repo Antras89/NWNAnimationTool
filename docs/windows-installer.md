@@ -53,3 +53,9 @@ Automated validation covers both mannequins, saved/exported transforms,
 32 reference round trips, clipboard, mirror, locks, project recovery and
 library behavior. In-game combat layering and visual motion quality still
 require in-game review; editor flags do not add runtime NWN constraints.
+
+## Preview 2026.12.04 fixes
+
+- Male/Female switching preserves the visible edited pose and weapon visibility.
+- Mirror Selected rebases mirrored rotations onto unchanged parents.
+- Alt+Shift timeline dragging extends duration when necessary and retains key spacing.

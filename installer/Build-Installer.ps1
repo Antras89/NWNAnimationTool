@@ -6,7 +6,7 @@ param(
  [Parameter(Mandatory=$true)][string]$PoseModel,
  [string]$PoseSitePackages = "",
  [string]$PythonExe = "python",
- [string]$Version = "2026.12.03"
+ [string]$Version = "2026.12.04"
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
