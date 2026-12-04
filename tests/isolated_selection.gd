@@ -7,7 +7,7 @@ func run():
 	await process_frame
 	app._on_open_file_requested("res://references/a_ba__2hreadyr.txt")
 	var helper=app.get_node("IsolatedSelection")
-	assert(app.side_panel._sidebar.has_node("PoseToolsToolbar"))
+	assert(app.side_panel.has_node("RightPoseTools/PoseToolsToolbar"))
 	for model in ["a_ba","a_fa"]:
 		app._on_gender_selected("res://assets/nwn/"+model+".glb")
 		app._on_open_file_requested("res://references/a_ba__2hreadyr.txt")
