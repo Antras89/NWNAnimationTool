@@ -14,16 +14,35 @@ var grip_offset := Transform3D.IDENTITY
 var controls: Dictionary = {}
 var panel: AcceptDialog
 var guides: Node3D
-var trail: MeshInstance3D
-var trail_points: Array[Vector3] = []
+var trails: Dictionary = {}
+var trail_points: Dictionary = {}
+var trail_sources: Dictionary = {}
+var trail_tips: Dictionary = {}
+var blade_blur_enabled := false
+var blade_blurs: Dictionary = {}
 var trail_enabled := false
 var last_time := -1.0
 var browser: AcceptDialog
 var entries: ItemList
 var folder: OptionButton
+const NWN_GROUPS := [
+	"NWN1 Combat 1H", "NWN1 Combat 2H", "NWN1 Combat Dual",
+	"NWN1 Combat Unarmed", "NWN1 Combat Polearm", "NWN1 Combat Ranged",
+	"NWN1 Combat Other", "NWN1 Casting", "NWN1 Equipment", "NWN1 Movement",
+	"NWN1 Idle", "NWN1 Reactions", "NWN1 Non Combat"
+]
+const NWN_START := 3
+var my_poses_index: int = NWN_START + NWN_GROUPS.size()
+var custom_start: int = my_poses_index + 1
+var nwn_variant: OptionButton
+var nwn_active_models := PackedStringArray()
 var search: LineEdit
 var library: Array = []
 var library_memory_slot: int = -1
+var library_timeline_button: Button
+var library_hint: Label
+var library_first_pose_button: Button
+var library_preview_button: Button
 var custom_pose_folders: Array[String] = []
 var library_config_path := "user://pose-library.cfg"
 var remove_folder_button: Button
@@ -180,8 +199,9 @@ func _build_quick_toolbar() -> void:
 	var hilt := _quick_toggle(bar, "Hilt", "Show lightsaber hilt (preview only)", app.side_panel._on_hilt_toggled)
 	hilt.set_pressed_no_signal(app.side_panel._show_hilt)
 	_quick_toggle(bar, "Target", "Show forward axis and target dummy (preview only)", func(v): guides.visible = v)
-	_quick_toggle(bar, "Trail", "Show blade-tip trail (preview only)", func(v): trail_enabled = v; clear_trail())
+	_quick_toggle(bar, "Trail", "Show independent right and left weapon-tip trails (preview only)", func(v): trail_enabled = v; clear_trail())
 	_button(bar, "Clear trail", clear_trail)
+	controls.blade_blur = _quick_toggle(bar, "Blade blur", "Short fading blade-motion ribbons on both weapons (preview only)", func(v): blade_blur_enabled = v; _update_blade_blur())
 	controls.detach_right_hand = _quick_toggle(bar, "Free R hand", "Detach right hand from weapon. Set a key after editing; playback uses saved keys.", _set_detach_right_hand)
 	controls.free_right_weapon = _quick_toggle(bar, "Free R weapon", "Keep right weapon fixed in world position and rotation while editing. Set saves its attachment transform.", _set_free_weapon.bind("rhand"))
 	controls.free_left_weapon = _quick_toggle(bar, "Free L weapon", "Keep left weapon fixed in world position and rotation while editing. Set saves its attachment transform.", _set_free_weapon.bind("lhand"))
@@ -342,6 +362,7 @@ func _process(delta: float) -> void:
 	if elapsed >= 30:
 		elapsed = 0
 		if dirty and _write_project(autosave_path): dirty = false
+	_update_blade_blur(delta)
 	_update_trail()
 	if comparison != null and comparison.visible: _update_comparison()
 
@@ -382,55 +403,134 @@ func _build_guides() -> void:
 	text.position = Vector3(0, 2.1, -2.1)
 	text.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	guides.add_child(text)
-	trail = MeshInstance3D.new()
-	app.add_child(trail)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1,.4,.05)
-	trail.material_override = mat
+	for hand in ["rhand", "lhand"]:
+		var line := MeshInstance3D.new()
+		line.name = "WeaponTrail_" + hand
+		app.add_child(line)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1,.4,.05) if hand == "rhand" else Color(.05,.65,1)
+		line.material_override = mat
+		trails[hand] = line
+		trail_points[hand] = []
+
+func _update_blade_blur(delta: float = 0.0) -> void:
+	for hand in ["rhand", "lhand"]:
+		var weapon: Variant = app.side_panel._weapon_meshes.get(hand)
+		var old: Variant = blade_blurs.get(hand)
+		if is_instance_valid(old):
+			if blade_blur_enabled and is_instance_valid(weapon) and old.get_parent() == weapon:
+				old.advance(delta, app.side_panel.timeline.current_time)
+				continue
+			old.get_parent().remove_child(old)
+			old.queue_free()
+		blade_blurs.erase(hand)
+		if blade_blur_enabled and is_instance_valid(weapon):
+			blade_blurs[hand] = preload("res://scripts/blade_blur.gd").attach(weapon)
+			blade_blurs[hand].advance(delta, app.side_panel.timeline.current_time)
 
 func clear_trail() -> void:
-	trail_points.clear()
+	for blur in blade_blurs.values():
+		if is_instance_valid(blur): blur.clear_history()
 	last_time = -1
-	if trail != null: trail.mesh = null
+	trail_sources.clear()
+	trail_tips.clear()
+	for hand in trails:
+		trail_points[hand] = []
+		trails[hand].mesh = null
+
+# Include child meshes: game lightsabers store their luminous blades separately.
+# Bounds are expressed in the weapon's coordinates, before its hand transform.
+func _trail_bounds(node: Node3D, relative: Transform3D, boxes: Array[AABB]) -> void:
+	if not node.visible or node.has_meta("preview_blur"): return
+	if node is MeshInstance3D and node.mesh != null:
+		boxes.append(relative * node.mesh.get_aabb())
+	for child in node.get_children():
+		if child is Node3D:
+			_trail_bounds(child, relative * child.transform, boxes)
+
+func _weapon_trail_tip(weapon: Node3D) -> Vector3:
+	var boxes: Array[AABB] = []
+	_trail_bounds(weapon, Transform3D.IDENTITY, boxes)
+	if boxes.is_empty(): return Vector3.ZERO
+	var bounds: AABB = boxes[0]
+	for box in boxes: bounds = bounds.merge(box)
+	var axis := bounds.get_longest_axis_index()
+	var first := bounds.get_center()
+	var second := first
+	first[axis] = bounds.position[axis]
+	second[axis] = bounds.end[axis]
+	# Select the end furthest from the attachment/grip, including preview offsets.
+	return first if (weapon.transform * first).length_squared() > (weapon.transform * second).length_squared() else second
 
 func _update_trail() -> void:
 	if not trail_enabled: return
 	var t: float = app.side_panel.timeline.current_time
 	if t < last_time: clear_trail()
 	last_time = t
-	var weapon: Variant = app.side_panel._weapon_meshes.get("rhand")
-	if not is_instance_valid(weapon) or not weapon.visible: return
-	var tip: Vector3 = weapon.to_global(Vector3(0, weapon.mesh.height * .5, 0))
-	if not trail_points.is_empty() and trail_points[-1].distance_to(tip) < .004: return
-	trail_points.append(tip)
-	if trail_points.size() > 800: trail_points.pop_front()
-	if trail_points.size() < 2: return
-	var mesh := ImmediateMesh.new()
-	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	for v in trail_points: mesh.surface_add_vertex(v)
-	mesh.surface_end()
-	trail.mesh = mesh
+	for hand in trails:
+		var weapon: Variant = app.side_panel._weapon_meshes.get(hand)
+		if not is_instance_valid(weapon) or not weapon.is_visible_in_tree():
+			trail_points[hand] = []
+			trails[hand].mesh = null
+			trail_sources.erase(hand)
+			continue
+		if trail_sources.get(hand, 0) != weapon.get_instance_id():
+			trail_sources[hand] = weapon.get_instance_id()
+			trail_tips[hand] = _weapon_trail_tip(weapon)
+			trail_points[hand] = []
+			trails[hand].mesh = null
+		var tip: Vector3 = weapon.to_global(trail_tips[hand])
+		var points: Array = trail_points[hand]
+		if not points.is_empty() and points[-1].distance_to(tip) < .004: continue
+		points.append(tip)
+		if points.size() > 800: points.pop_front()
+		if points.size() < 2: continue
+		var mesh := ImmediateMesh.new()
+		mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+		for v in points: mesh.surface_add_vertex(v)
+		mesh.surface_end()
+		trails[hand].mesh = mesh
 
 func open_library(memory_slot: int = -1) -> void:
 	library_memory_slot = memory_slot
 	panel.hide()
-	browser.title = "Pose library — slot %d: choose an animation" % (memory_slot + 1) if memory_slot >= 0 else "Pose library — F1 / F2 / F3 / NWN1 originals"
+	browser.ok_button_text = "Store in slot %d" % (memory_slot + 1) if memory_slot >= 0 else "Open selected"
+	library_timeline_button.text = "Open on timeline" if memory_slot >= 0 else "Open animation"
+	library_first_pose_button.visible = memory_slot < 0
+	library_preview_button.visible = memory_slot < 0
+	library_hint.text = ("Double-click to store in slot %d. Open on timeline loads the full animation." % (memory_slot + 1)
+		if memory_slot >= 0 else "Double-click an animation to open it on the timeline.")
+	browser.title = "Pose library — slot %d: choose an animation" % (memory_slot + 1) if memory_slot >= 0 else "Pose library — F1 / F2 / F3 / NWN1"
 	browser.popup_centered(Vector2i(780, 580))
 	_refresh_library()
 
 func _build_library() -> void:
 	browser = AcceptDialog.new()
+	# Keep the destination slot until the selected animation has been read.
+	browser.dialog_hide_on_ok = false
+	browser.confirmed.connect(_library_open)
 	browser.visibility_changed.connect(func():
 		if not browser.visible: library_memory_slot = -1)
-	browser.title = "Pose library — F1 / F2 / F3 / NWN1 originals"
+	browser.title = "Pose library — F1 / F2 / F3 / NWN1"
 	app.add_child(browser)
 	var box := VBoxContainer.new()
 	browser.add_child(box)
+	var library_row := HBoxContainer.new()
+	box.add_child(library_row)
 	folder = OptionButton.new()
-	for title in ["F1", "F2", "F3", "NWN1 originals", "My poses"]: folder.add_item(title)
+	folder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	folder.fit_to_longest_item = false
+	folder.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for title in ["F1", "F2", "F3"] + NWN_GROUPS + ["My poses"]: folder.add_item(title)
 	folder.item_selected.connect(func(_i): _refresh_library())
-	box.add_child(folder)
+	library_row.add_child(folder)
+	nwn_variant = OptionButton.new()
+	nwn_variant.custom_minimum_size.x = 225
+	nwn_variant.tooltip_text = "Human male. Main animations show one entry per name. Select a source model to see its own clips. a_ba2 is the large build."
+	nwn_variant.item_selected.connect(func(_i): _refresh_library())
+	nwn_variant.hide()
+	library_row.add_child(nwn_variant)
 	var config := ConfigFile.new()
 	if config.load(library_config_path) == OK:
 		for path in config.get_value("library","folders",[]):
@@ -446,7 +546,7 @@ func _build_library() -> void:
 	_button(folders_row,"Add folder...",_choose_pose_folder)
 	remove_folder_button = _button(folders_row,"Remove folder",_remove_pose_folder)
 	remove_folder_button.tooltip_text = "Remove the selected custom folder from this library. Files on disk are kept."
-	remove_folder_button.disabled = folder.selected < 5
+	remove_folder_button.disabled = folder.selected < custom_start
 	_button(folders_row,"Refresh",_refresh_library)
 	library_status = Label.new()
 	library_status.custom_minimum_size.x = 720
@@ -469,40 +569,119 @@ func _build_library() -> void:
 	entries.fixed_column_width = 135
 	entries.fixed_icon_size = Vector2i(100, 100)
 	entries.icon_mode = ItemList.ICON_MODE_TOP
-	entries.item_activated.connect(func(_i): _library_open())
+	entries.item_activated.connect(func(i: int):
+		if i >= 0 and i < library.size():
+			entries.select(i)
+			_library_open())
 	box.add_child(entries)
 	var row := HBoxContainer.new()
 	box.add_child(row)
-	_button(row, "Open animation", _library_open)
-	_button(row, "Preview animation", _library_preview)
-	_button(row, "Use first pose", _library_pose)
+	library_timeline_button = _button(row, "Open animation", _library_open_timeline)
+	library_timeline_button.tooltip_text = "Open the full animation in the editor. Saved slots are unchanged."
+	library_preview_button = _button(row, "Preview animation", _library_preview)
+	library_first_pose_button = _button(row, "Use first pose", _library_pose)
 	_button(row, "Compare", _compare_selected)
 	_button(row, "Save current pose", _save_library_pose)
-	_label(box, "Original references keep NWN axes and timing. Double-click opens an animation.")
+	library_hint = Label.new()
+	box.add_child(library_hint)
 
 func _library_path() -> String:
-	if folder.selected >= 5: return custom_pose_folders[folder.selected - 5]
-	if folder.selected == 3: return "res://references"
-	if folder.selected == 4:
+	if folder.selected >= custom_start: return custom_pose_folders[folder.selected - custom_start]
+	if folder.selected >= NWN_START and folder.selected < my_poses_index:
+		var group := folder.get_item_text(folder.selected)
+		var configured := WorkshopSettings.path_value("references")
+		var disk := OS.get_executable_path().get_base_dir().path_join("NWN1 originals")
+		for root in [configured, disk, "res://references"]:
+			if root.is_empty(): continue
+			var grouped: String = root.path_join(group)
+			if DirAccess.dir_exists_absolute(grouped): return grouped
+			if root != disk and DirAccess.dir_exists_absolute(root):
+				for item in DirAccess.get_files_at(root):
+					if item.begins_with("a_ba") and item.ends_with(".txt"): return root
+		return "res://references"
+	if folder.selected == my_poses_index:
 		DirAccess.make_dir_recursive_absolute("user://poses")
 		return "user://poses"
 	var configured := WorkshopSettings.path_value("pose_root")
 	return configured.path_join(folder.get_item_text(folder.selected)) if not configured.is_empty() else BundledContent.path("poses/Jyn animacje/" + folder.get_item_text(folder.selected))
 
+# The local importer and older bundles keep bank__clip.txt in a single directory.
+func _nwn_group(clip: String) -> String:
+	var prefixes := {"1h":"1H", "2h":"2H", "2w":"Dual", "nw":"Unarmed", "pl":"Polearm"}
+	if prefixes.has(clip.left(2)): return "NWN1 Combat " + prefixes[clip.left(2)]
+	if clip in ["bowrdy", "bowshot", "xbowrdy", "xbowshot", "xbowr", "throwr"]: return "NWN1 Combat Ranged"
+	if clip in ["dodgelr", "dodges", "shieldl", "whirlwind", "taunt"]: return "NWN1 Combat Other"
+	if clip in ["drwright", "drwleft", "torchl"]: return "NWN1 Equipment"
+	for prefix in ["cast", "conjure", "appear", "disappear"]:
+		if clip.begins_with(prefix): return "NWN1 Casting"
+	for prefix in ["walk", "run", "pausewalk", "pauseturn", "cturn", "cwalk", "ccwalk"]:
+		if clip.begins_with(prefix): return "NWN1 Movement"
+	if clip.begins_with("pause") or clip.begins_with("hturn"): return "NWN1 Idle"
+	for prefix in ["damage", "dead", "kd", "gustand", "gutokd", "spasm"]:
+		if clip.begins_with(prefix): return "NWN1 Reactions"
+	return "NWN1 Non Combat"
+
+func _nwn_files(path: String, files: PackedStringArray) -> PackedStringArray:
+	var models := PackedStringArray()
+	var main := {}
+	var names := {}
+	var banks := {}
+	var group := folder.get_item_text(folder.selected)
+	for file in files:
+		var parts := file.get_basename().split("__")
+		if parts.size() < 2: continue
+		var bank := parts[0]
+		var clip := parts[1]
+		if path.get_file() != group and _nwn_group(clip) != group: continue
+		if not models.has(bank): models.append(bank)
+		names[file] = clip
+		banks[file] = bank
+		# Prefer a_ba over specialized models, independent of file sort order.
+		if not main.has(clip) or bank == "a_ba": main[clip] = file
+	models.sort()
+	if nwn_variant.item_count == 0 or nwn_active_models != models:
+		var previous := nwn_variant.get_selected_id()
+		var prior_bank := nwn_variant.text if previous >= 2 else ""
+		nwn_variant.clear()
+		nwn_variant.add_item("Human male · Main", 0)
+		nwn_variant.add_item("Human male · Variants", 1)
+		for i in models.size(): nwn_variant.add_item(models[i], i + 2)
+		var selected := 1 if previous == 1 else 0
+		if prior_bank != "" and models.has(prior_bank): selected = models.find(prior_bank) + 2
+		nwn_variant.select(selected)
+		nwn_active_models = models
+	var filtered: Array[String] = []
+	for file in files:
+		if not names.has(file): continue
+		if nwn_variant.selected == 0 and main[names[file]] != file: continue
+		if nwn_variant.selected >= 2 and banks[file] != nwn_variant.text: continue
+		filtered.append(file)
+	filtered.sort_custom(func(a, b):
+		if names[a] == names[b]: return a < b
+		return names[a] < names[b])
+	return PackedStringArray(filtered)
+
 func _refresh_library() -> void:
-	remove_folder_button.disabled = folder.selected < 5
+	remove_folder_button.disabled = folder.selected < custom_start
 	thumb_generation += 1
 	entries.clear()
 	library.clear()
 	var path := _library_path()
 	var files := _pose_files(path, false)
 	files.sort()
+	var is_nwn := folder.selected >= NWN_START and folder.selected < my_poses_index
+	nwn_variant.visible = is_nwn
+	entries.max_text_lines = 2 if is_nwn and nwn_variant.selected == 1 else 1
+	if is_nwn: files = _nwn_files(path, files)
 	for file in files:
 		if file.get_extension().to_lower() not in ["txt", "mdl"]: continue
 		if not search.text.is_empty() and not file.to_lower().contains(search.text.to_lower()): continue
 		library.append(path.path_join(file))
 		var display_name := file.get_basename()
-		if display_name.contains("__"): display_name = display_name.split("__")[1]
+		if display_name.contains("__"):
+			var parts := display_name.split("__")
+			display_name = parts[1]
+			if is_nwn and nwn_variant.selected == 1: display_name += "\n" + parts[0]
 		entries.add_item(display_name)
 		entries.set_item_tooltip(entries.item_count - 1, path.path_join(file))
 	library_status.text = "%d animations | %s" % [library.size(), path]
@@ -596,9 +775,22 @@ func _selected_path() -> String:
 	return library[selected[0]] if not selected.is_empty() else ""
 
 func _library_open() -> void:
+	_open_selected_animation(library_memory_slot)
+
+func _library_open_timeline() -> void:
+	_open_selected_animation(-1)
+
+func _open_selected_animation(slot: int) -> void:
 	var path := _selected_path()
-	if path.is_empty(): return
-	app._on_open_file_requested(path, library_memory_slot)
+	if path.is_empty():
+		library_status.text = "Select an animation first."
+		return
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		library_status.text = "Cannot read file. Refresh the folder or check the path: " + path
+		return
+	file.close()
+	app._on_open_file_requested(path, slot)
 	browser.hide()
 
 func _library_pose() -> void:
@@ -622,7 +814,7 @@ func _save_library_pose() -> void:
 	if title.is_empty(): title = "pose"
 	var path := "user://poses/%s_%d.txt" % [title, Time.get_unix_time_from_system()]
 	app._on_save_file_requested(path, title, true)
-	folder.select(4)
+	folder.select(my_poses_index)
 	_refresh_library()
 
 func _compare_selected() -> void:
@@ -730,7 +922,7 @@ func _choose_pose_folder() -> void:
 	pose_folder_dialog.popup_centered_ratio(.75)
 
 func _remove_pose_folder() -> void:
-	var index := folder.selected - 5
+	var index := folder.selected - custom_start
 	if index < 0 or index >= custom_pose_folders.size(): return
 	var removed := custom_pose_folders[index]
 	var remaining := custom_pose_folders.duplicate()
@@ -742,8 +934,8 @@ func _remove_pose_folder() -> void:
 		library_status.text = "Could not save folder list. Folder was not removed."
 		return
 	custom_pose_folders.remove_at(index)
-	folder.remove_item(index + 5)
-	folder.select(mini(index + 5, folder.item_count - 1) if not custom_pose_folders.is_empty() else 4)
+	folder.remove_item(index + custom_start)
+	folder.select(mini(index + custom_start, folder.item_count - 1) if not custom_pose_folders.is_empty() else my_poses_index)
 	search.text = ""
 	_refresh_library()
 	app.side_panel.set_status("Folder removed from library; files kept: " + removed)
@@ -762,7 +954,7 @@ func _add_pose_folder(path: String) -> void:
 	config.set_value("library","folders",custom_pose_folders)
 	var error := config.save(library_config_path)
 	if error != OK: app.side_panel.set_status("Folder added for this session; could not save folder list.")
-	folder.select(5 + index)
+	folder.select(custom_start + index)
 	search.text = ""
 	browser.popup_centered(Vector2i(820,600))
 	_refresh_library()

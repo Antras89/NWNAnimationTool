@@ -15,7 +15,7 @@ func run():
     picker.item_selected.emit(index)
     await process_frame
     var mount="rhand" if picker_name=="FirearmPreview" else "lhand"
-    if picker_name=="FirearmPreview" and index==6:mount="lforearm"
+    if picker_name=="FirearmPreview" and picker.get_item_text(index).begins_with("Shield"):mount="lforearm"
     var mesh=app.side_panel._weapon_meshes.get(mount)
     assert(is_instance_valid(mesh),"Missing weapon "+picker.get_item_text(index))
     assert(mesh.mesh!=null)

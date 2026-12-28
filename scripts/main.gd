@@ -942,11 +942,14 @@ func _refresh_timeline_markers() -> void:
 # instead of compounding rounding error onto itself frame after frame.
 var _shift_drag_snapshot: Array = []
 var _shift_drag_length: float = 0.0
+var _shift_drag_times: Array = []
 
-func _on_timeline_shift_drag_started(_anchor_time: float) -> void:
+func _on_timeline_shift_drag_started(anchor_time: float) -> void:
 	_push_undo_snapshot()
 	_shift_drag_snapshot = []
 	_shift_drag_length = _anim_length
+	var selected: Array = side_panel.timeline.selected_times
+	_shift_drag_times = selected.duplicate() if selected.size() > 1 and selected.has(anchor_time) else _keyframes.filter(func(key): return float(key.time) >= anchor_time).map(func(key): return key.time)
 	_playing = false
 	side_panel.set_playing(false)
 	for kf in _keyframes:
@@ -964,28 +967,33 @@ func _on_timeline_shift_drag_moved(anchor_time: float, delta_time: float) -> voi
 			best_dist = dist
 			anchor_idx = i
 
-	# Clamp so the shifted group can't cross the keyframe just before it
-	# (or go below 0, if it's the first keyframe). Moving right extends the
-	# duration instead of silently blocking when the last key is at the end.
+	# Move precisely the snapshot selection; never cross an unselected key.
 	const MIN_GAP := 0.01
 	var anchor_time_snap: float = _shift_drag_snapshot[anchor_idx]["time"]
-	var prev_time: float = _shift_drag_snapshot[anchor_idx - 1]["time"] if anchor_idx > 0 else 0.0
-	var last_time: float = _shift_drag_snapshot[_shift_drag_snapshot.size() - 1]["time"]
-	var min_delta: float = (prev_time - anchor_time_snap + MIN_GAP) if anchor_idx > 0 else (0.0 - anchor_time_snap)
-	var clamped_delta: float = maxf(delta_time, min_delta)
+	var min_delta := -INF
+	var max_delta := INF
+	for key in _shift_drag_snapshot:
+		var time: float = key.time
+		if not _shift_drag_times.has(time): continue
+		min_delta = maxf(min_delta,-time)
+		for fixed in _shift_drag_snapshot:
+			if _shift_drag_times.has(fixed.time): continue
+			if fixed.time < time: min_delta = maxf(min_delta,float(fixed.time)-time+MIN_GAP)
+			elif fixed.time > time: max_delta = minf(max_delta,float(fixed.time)-time-MIN_GAP)
+	var clamped_delta := clampf(delta_time,min_delta,max_delta)
 
 	var new_keyframes: Array = []
 	for i in range(_shift_drag_snapshot.size()):
 		var kf: Dictionary = _shift_drag_snapshot[i]
-		var new_time: float = kf["time"] + clamped_delta if i >= anchor_idx else kf["time"]
+		var new_time: float = kf["time"] + clamped_delta if _shift_drag_times.has(kf["time"]) else kf["time"]
 		var moved_key: Dictionary = kf.duplicate(true)
 		moved_key["time"] = new_time
 		new_keyframes.append(moved_key)
 	_keyframes = new_keyframes
-	_anim_length = maxf(_shift_drag_length, last_time + clamped_delta)
+	_anim_length = maxf(_shift_drag_length,float(new_keyframes.back().time))
 	side_panel.set_duration(_anim_length)
 	_refresh_timeline_markers()
-	side_panel.timeline.selected_times = new_keyframes.slice(anchor_idx).map(func(key): return key.time)
+	side_panel.timeline.selected_times = _shift_drag_times.map(func(time): return time + clamped_delta)
 	side_panel.timeline.selection_anchor = anchor_time_snap + clamped_delta
 	var new_anchor_time: float = anchor_time_snap + clamped_delta
 	side_panel.timeline.set_current_time(new_anchor_time)

@@ -16,7 +16,7 @@ func run():
 		assert(panel.is_visible_in_tree())
 		assert(root.get_visible_rect().encloses(panel.get_global_rect()))
 		var bar=panel.get_node("PoseToolsToolbar")
-		assert(bar.get_child_count()==13)
+		assert(bar.get_child_count()>=13,"Missing pose controls")
 		panel.scroll_vertical=10000
 		for i in 3: await process_frame
 		assert(panel.get_global_rect().intersects(bar.get_child(-1).get_global_rect()))

@@ -56,7 +56,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(0, 56)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
-	tooltip_text = "Click a key, then Shift-click another to select a range. Ctrl+C copies selected keys; Ctrl+V pastes at the playhead, replacing matching timestamps. Delete/Remove deletes selected keys. Alt+Shift-drag moves a key and all keys to its right."
+	tooltip_text = "Click a key, then Shift-click another to select a range. Ctrl+C copies selected keys; Ctrl+V pastes at the playhead, replacing matching timestamps. Delete/Remove deletes selected keys. Drag a selected key to move the selected group. Alt+Shift-drag moves the selection, or the key and following keys when no group is selected."
 
 func set_length(l: float) -> void:
 	length = max(l, 0.01)
@@ -109,6 +109,14 @@ func _gui_input(event: InputEvent) -> void:
 				# "grab that keyframe," never "move the playhead."
 			else:
 				var hit = _find_keyframe_near(event.position.x)
+				if hit != null and selected_times.size() > 1 and selected_times.has(hit):
+					_shift_dragging = true
+					_shift_anchor_time = hit
+					_shift_drag_start_x = event.position.x
+					_shift_seconds_per_pixel = length / maxf(size.x - MARGIN * 2.0, 1.0)
+					shift_drag_started.emit(hit)
+					accept_event()
+					return
 				if hit != null:
 					select_key(hit)
 					_moving_key = true

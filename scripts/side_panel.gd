@@ -26,6 +26,7 @@ signal save_pose_requested(path: String, anim_name: String)
 var _export_current_pose := false
 var _double_staff := false
 var _firearm := ""
+var _shield_model := "shield"
 var _left_weapon_model := ""
 var _show_hilt := true
 
@@ -190,16 +191,18 @@ func _ready() -> void:
 	firearm.fit_to_longest_item = false
 	firearm.custom_minimum_size.x = 100
 	firearm.clip_text = true
-	for label in ["Saber", "Rifle", "Pistol", "Staff", "Spear", "Katar", "Shield", "Training Saber", "Training Shoto", "Training Crossguard", "Training Staff", "Training Shoto Staff", "Training Pike", "Vibroknife", "2H Sword", "DoubleStaff", "NWN1 Staff"]: firearm.add_item(label)
+	for label in ["Saber", "Rifle", "Pistol", "Staff", "Spear", "Katar", "Shield", "Shield 54", "Shield 51", "Training Saber", "Training Shoto", "Training Crossguard", "Training Staff", "Training Shoto Staff", "Training Pike", "Vibroknife", "2H Sword", "DoubleStaff", "NWN1 Staff"]: firearm.add_item(label)
 	firearm.tooltip_text = "Game weapon preview; Shield attaches to the left forearm"
 	viewport_toolbar.add_child(firearm)
 	viewport_toolbar.move_child(firearm, right_hand_weapon_button.get_index()+1)
 	firearm.item_selected.connect(func(index: int):
-		if index == 6:
+		var model_id: String = ["", "rifle", "pistol", "staff", "spear", "katar", "shield", "shield54", "shield51", "wswglsbr_b_151", "wswglsbr_b_152", "wswglsbr_b_153", "wdblsbr_b_071", "wdblsbr_b_072", "wdblsbr_b_073", "vibroknife", "greatsword", "doublestaff", "nwn_staff"][index]
+		if model_id.begins_with("shield"):
+			_shield_model = model_id
 			left_shield_button.set_pressed_no_signal(true)
 			_add_weapon("lforearm", "shield", Color(.5,1.0,.3))
 			return
-		_firearm = ["", "rifle", "pistol", "staff", "spear", "katar", "shield", "wswglsbr_b_151", "wswglsbr_b_152", "wswglsbr_b_153", "wdblsbr_b_071", "wdblsbr_b_072", "wdblsbr_b_073", "vibroknife", "greatsword", "doublestaff", "nwn_staff"][index]
+		_firearm = model_id
 		_double_staff = _firearm == "doublestaff"
 		right_hand_weapon_button.set_pressed_no_signal(true)
 		_add_weapon("rhand", "right_weapon", Color(.2,.9,1.0)))
@@ -461,7 +464,7 @@ func _add_weapon(hand_node_name: String, component_id: String, color: Color) -> 
 		var actual: MeshInstance3D
 		var model_id: String = _left_weapon_model if component_id == "left_weapon" else _firearm
 		if component_id == "shield":
-			actual = builder.build_file("user://shield/shield.json")
+			actual = builder.build_file("user://" + _shield_model + "/" + _shield_model + ".json")
 		elif model_id == "doublestaff":
 			actual = builder.build(true)
 		elif not model_id.is_empty():

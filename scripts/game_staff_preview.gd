@@ -10,10 +10,13 @@ static func build_file(path: String) -> MeshInstance3D:
 	if not FileAccess.file_exists(path): return null
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not data is Dictionary or not data.has("nodes"): return null
+	# These six training previews use the original top-origin texture atlas.
+	# Flipping V samples its unused white area instead of the orange strips.
+	var training := path.get_file().get_basename() in ["wswglsbr_b_151", "wswglsbr_b_152", "wswglsbr_b_153", "wdblsbr_b_071", "wdblsbr_b_072", "wdblsbr_b_073"]
 	var transforms := {}
 	var mesh := ArrayMesh.new()
 	var emitters: Array[MeshInstance3D] = []
-	for entry in data.nodes:
+	for entry in _training_surfaces(data.nodes) if training else data.nodes:
 		var props: Dictionary = entry[2]
 		var transform := Transform3D.IDENTITY
 		if props.has("position"): transform.origin = _vector(props.position)
@@ -35,7 +38,7 @@ static func build_file(path: String) -> MeshInstance3D:
 			for i in [0,2,1]:
 				if props.has("tverts") and face.size() >= 7:
 					var uv = props.tverts[int(face[4+i])]
-					st.set_uv(Vector2(float(uv[0]),1.0-float(uv[1])))
+					st.set_uv(Vector2(float(uv[0]),float(uv[1]) if training else 1.0-float(uv[1])))
 				st.add_vertex(transform * _vector(props.verts[int(face[i])]))
 		st.generate_normals()
 		var material := StandardMaterial3D.new()
@@ -45,6 +48,27 @@ static func build_file(path: String) -> MeshInstance3D:
 		if FileAccess.file_exists(texture_path):
 			var img := Image.load_from_file(ProjectSettings.globalize_path(texture_path))
 			if img != null: material.albedo_texture = ImageTexture.create_from_image(img)
+		if training and material.albedo_texture != null:
+			var diffuse: Array = props.get("diffuse",["1","1","1"])
+			material.albedo_color = Color(float(diffuse[0]),float(diffuse[1]),float(diffuse[2]))
+			var glow: Array = props.get("selfillumcolor",["0","0","0"])
+			if float(glow[0])+float(glow[1])+float(glow[2]) > 0.0:
+				material.emission_enabled = true
+				material.emission = Color.WHITE
+				material.emission_texture = material.albedo_texture
+		if training:
+			var part := str(entry[1]).to_lower()
+			if part == "emiter" or part == "blade_glow":
+				material.albedo_texture = null
+				material.albedo_color = Color(1.0,0.82,0.02)
+				material.emission_enabled = true
+				material.emission_texture = null
+				material.emission = Color(1.0,0.65,0.0)
+				material.emission_energy_multiplier = 0.35
+			elif part.ends_with("_training_backing"):
+				material.albedo_texture = null
+				material.albedo_color = Color(0.42,0.45,0.48)
+				material.emission_enabled = false
 		st.set_material(material)
 		st.commit(mesh)
 	if mesh.get_surface_count() == 0 and emitters.is_empty(): return null
@@ -55,6 +79,35 @@ static func build_file(path: String) -> MeshInstance3D:
 	# Preserve original MDL attachment, hierarchy transforms, and emitter placement.
 	for emitter in emitters: result.add_child(emitter)
 	result.set_meta("emitter_count",emitters.size())
+	return result
+
+
+# Separate only the long support faces from the grip/caps, retaining geometry.
+static func _training_surfaces(nodes: Array) -> Array:
+	var result: Array = []
+	for entry in nodes:
+		if str(entry[1]).to_lower() != "handle":
+			result.append(entry)
+			continue
+		var grip = entry.duplicate(true)
+		var backing = entry.duplicate(true)
+		grip[2].faces = []
+		backing[1] = str(entry[1])+"_training_backing"
+		backing[2].faces = []
+		for face in entry[2].faces:
+			var low := INF
+			var high := -INF
+			for i in 3:
+				var y := float(entry[2].verts[int(face[i])][1])
+				low = minf(low,y)
+				high = maxf(high,y)
+			var support_uv := true
+			for i in 3:
+				if float(entry[2].tverts[int(face[4+i])][1]) > 0.06: support_uv = false
+			if high-low > 0.15 and support_uv: backing[2].faces.append(face)
+			else: grip[2].faces.append(face)
+		result.append(grip)
+		if not backing[2].faces.is_empty(): result.append(backing)
 	return result
 
 static func _vector(values: Array) -> Vector3:

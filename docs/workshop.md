@@ -16,10 +16,16 @@ Settings, recovery files, personal poses and working model sessions are kept in
 Godot's per-user application-data directory. No personal paths are required in source.
 The MDL helper uses Python's standard library; it does not require MediaPipe or NumPy.
 
-**Import NWN1 reference library** reads your own KEY/BIF archives and extracts local
-humanoid guards, idle clips and 2H attacks/parries. It sets `pause1` as the default
-idle pose. The installer supplies a library snapshot; reference import can also read your own local game resources. Until a local
-idle file is configured, the original model's rest pose remains the default.
+**Import NWN1 reference library** reads the local game's KEY/BIF archives. It
+extracts human male animations from five banks, excluding mounted clips, and
+sets pause1 as the default idle. The library separates combat styles, casting,
+equipment, movement, idle poses, reactions and non-combat actions. It accepts
+both flat bank-prefixed TXT files and category subfolders. **Main** shows one
+entry per animation. **Variants** lists every available source model.
+
+Open the library from a memory slot to store an animation by double-clicking or
+confirming the selection. **Open on timeline** loads the full clip without
+overwriting the slot.
 
 The compiler adapter currently supports the EE-aware Windows `nwnmdlcomp` build
 with SHA-256 `0e32070c3e00a07a5f9e93b7e4a63a40dd5486b974900bbb8a0d2f4424c612bb`.

@@ -207,13 +207,14 @@ def import_references(req):
     stock=tint.read_stock_key_models(Path(req['game_data']))
     stage=output/('import-'+str(time.time_ns()));stage.mkdir()
     files=[]
-    for name in ['a_ba','a_ba_med_weap','a_ba_non_combat']:
+    for name in ['a_ba','a_ba_med_weap','a_ba_non_combat','a_ba2','a_ba_casts']:
         if name not in stock: continue
         sub=stage/name;sub.mkdir()
-        text=decompile(tint.extract_stock_bif_resource(*stock[name]),sub,name)
+        data=tint.extract_stock_bif_resource(*stock[name])
+        text=decompile(data,sub,name) if data.startswith(bytes(4)) else decode_mdl(data)
         for match in CLIP.finditer(text):
             clip=match[1].lower()
-            if not (clip.startswith('2h') or 'ready' in clip or clip in ['pause1','pause2','drwright']):continue
+            if not SAFE.fullmatch(clip) or 'mount' in clip: continue
             target=output/(name+'__'+clip+'.txt')
             target.write_text(match[0],encoding='utf8')
             files.append(str(target))
